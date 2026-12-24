@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Root Shard Constellations</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f4e8ce;
+      --parchment-deep: #e2cfa6;
+      --sandstone: #c8a26b;
+      --mahogany: #2a1a10;
+      --mahogany-mid: #3e2718;
+      --indigo: #111c33;
+      --indigo-soft: #1a2b4c;
+      --brass: #c99a45;
+      --brass-bright: #f2cb6c;
+      --ink: #24180d;
+      --ink-soft: #594128;
+      --danger: #c44536;
+      --emerald: #3a7d5c;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #17100b;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--parchment);
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- TOP HUD BAR ---------- */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(28, 19, 13, 0.92), rgba(19, 13, 9, 0.95));
+      border: 1.5px solid rgba(201, 154, 69, 0.72);
+      border-radius: 10px;
+      padding: 5px 12px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(242, 203, 108, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+    }
+
+    .hud-site-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .root-pill {
+      background: linear-gradient(180deg, #e5b95c, #b7822d);
+      color: #1e1208;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      padding: 2px 9px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.5);
+    }
+
+    .hud-label {
+      font-size: 13px;
+      color: #cbb894;
+      white-space: nowrap;
+    }
+
+    .hud-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--brass-bright);
+      white-space: nowrap;
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 15px;
+    }
+
+    .heart-pip {
+      color: #e86850;
+      text-shadow: 0 0 6px rgba(232, 104, 80, 0.6);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .heart-pip.lost {
+      color: #5c493a;
+      opacity: 0.45;
+      text-shadow: none;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(48, 32, 20, 0.94), rgba(28, 18, 11, 0.96));
+      border: 1.5px solid rgba(201, 154, 69, 0.78);
+      border-radius: 9px;
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 6px 12px;
+      min-height: 38px;
+      min-width: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--brass-bright);
+      background: linear-gradient(180deg, rgba(66, 44, 27, 0.96), rgba(38, 25, 15, 0.98));
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ---------- TOAST BANNER ---------- */
+    #toast-banner {
+      position: absolute;
+      top: calc(50px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, rgba(20, 30, 52, 0.95), rgba(14, 22, 38, 0.97));
+      border: 1.5px solid var(--brass-bright);
+      border-radius: 10px;
+      padding: 5px 14px;
+      color: var(--parchment);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      max-width: min(620px, 90vw);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast-banner.danger {
+      border-color: #ef7460;
+      background: linear-gradient(180deg, rgba(64, 21, 18, 0.96), rgba(40, 12, 10, 0.98));
+      color: #ffd7cf;
+    }
+
+    #toast-banner.success {
+      border-color: #f6d57a;
+      background: linear-gradient(180deg, rgba(35, 50, 36, 0.96), rgba(20, 32, 23, 0.98));
+      color: #fff2cc;
+    }
+
+    /* ---------- BOTTOM ACTION / TOOL BAR ---------- */
+    #hud-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding-bottom: 2px;
+    }
+
+    .tool-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(31, 21, 14, 0.92), rgba(18, 12, 8, 0.96));
+      border: 1.5px solid rgba(201, 154, 69, 0.72);
+      border-radius: 14px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(242, 203, 108, 0.2);
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: linear-gradient(180deg, #3c291b, #26180f);
+      border: 1.5px solid rgba(201, 154, 69, 0.58);
+      border-radius: 10px;
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 6px 12px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tool-btn img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    }
+
+    .tool-btn:hover {
+      border-color: var(--brass-bright);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.95);
+    }
+
+    .tool-btn.active {
+      background: linear-gradient(180deg, #6b4b22, #473014);
+      border-color: #ffe08a;
+      box-shadow: 0 0 14px rgba(242, 203, 108, 0.5), inset 0 1px 0 rgba(255, 245, 205, 0.4);
+      color: #fff6d9;
+    }
+
+    .tool-btn.pulse-attention {
+      animation: brassPulse 0.7s ease-in-out 2;
+    }
+
+    @keyframes brassPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(242, 203, 108, 0); }
+      50% { box-shadow: 0 0 18px rgba(242, 203, 108, 0.95); border-color: #fff1b8; }
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(201, 154, 69, 0.35);
+      margin: 0 2px;
+    }
+
+    .forge-btn {
+      pointer-events: auto;
+      background: linear-gradient(180deg, #f1c662, #c28a2d);
+      border: 1.5px solid #ffebb3;
+      border-radius: 10px;
+      color: #211306;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 8px 20px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(201, 154, 69, 0.45), inset 0 1px 0 rgba(255, 250, 230, 0.65);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .forge-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .forge-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .forge-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .clear-btn {
+      pointer-events: auto;
+      background: linear-gradient(180deg, #3c291b, #24170e);
+      border: 1.5px solid rgba(201, 154, 69, 0.48);
+      border-radius: 10px;
+      color: #e4d2b2;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 6px 13px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .clear-btn:hover {
+      border-color: var(--brass-bright);
+    }
+
+    /* ---------- MODALS & TITLE OVERLAY ---------- */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 10, 9, 0.66);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    .title-backdrop {
+      background: radial-gradient(circle at 50% 42%, rgba(17, 28, 51, 0.48), rgba(14, 10, 8, 0.78));
+      backdrop-filter: blur(2px);
+    }
+
+    .museum-plaque {
+      background: linear-gradient(180deg, #241912 0%, #19110c 100%);
+      border: 2px solid var(--brass);
+      border-radius: 16px;
+      padding: 24px 28px;
+      max-width: min(620px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78), inset 0 0 0 1px rgba(242, 203, 108, 0.25);
+    }
+
+    .plaque-kicker {
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass-bright);
+      margin-bottom: 4px;
+    }
+
+    .plaque-title {
+      font-size: clamp(28px, 4.5vw, 44px);
+      font-weight: 700;
+      line-height: 1.1;
+      color: #fff4d6;
+      margin: 0 0 10px 0;
+      text-shadow: 0 3px 12px rgba(242, 203, 108, 0.28);
+    }
+
+    .plaque-subtitle {
+      font-size: clamp(14px, 1.9vw, 17px);
+      line-height: 1.45;
+      color: #dfd0b2;
+      margin: 0 auto 16px auto;
+      max-width: 500px;
+    }
+
+    .root-ribbon {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+
+    .ribbon-chip {
+      background: rgba(201, 154, 69, 0.14);
+      border: 1px solid rgba(201, 154, 69, 0.55);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f4d68c;
+      letter-spacing: 0.04em;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .primary-cta {
+      background: linear-gradient(180deg, #f3ca6b, #c2892b);
+      border: 2px solid #fff0be;
+      border-radius: 12px;
+      color: #201206;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 19px;
+      padding: 11px 28px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(201, 154, 69, 0.42);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.07);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .secondary-cta {
+      background: linear-gradient(180deg, #352519, #22170f);
+      border: 1.5px solid var(--brass);
+      border-radius: 12px;
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 10px 20px;
+      min-height: 48px;
+      cursor: pointer;
+    }
+
+    .title-hint {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #b7a17d;
+    }
+
+    /* ---------- HEADLINE DISPATCH MODAL ---------- */
+    .dispatch-card {
+      background: linear-gradient(180deg, #f6ebd4 0%, #e7d5b1 100%);
+      color: var(--ink);
+      border: 3px solid #8a642c;
+      border-radius: 14px;
+      padding: 20px 24px;
+      max-width: min(640px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 250, 235, 0.7);
+      text-align: left;
+    }
+
+    .dispatch-masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #8c6a38;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .dispatch-pub {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #6b4b1e;
+    }
+
+    .dispatch-badge {
+      background: #1a2b4c;
+      color: #f6d57a;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+    }
+
+    .dispatch-headline {
+      font-size: clamp(19px, 2.8vw, 25px);
+      font-weight: 700;
+      line-height: 1.28;
+      color: #1c1209;
+      margin: 0 0 10px 0;
+    }
+
+    .dispatch-highlight {
+      background: linear-gradient(180deg, rgba(242, 203, 108, 0.45), rgba(201, 154, 69, 0.55));
+      border-bottom: 2px solid #9c6a18;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+
+    .dispatch-prompt {
+      font-size: 15px;
+      color: var(--ink-soft);
+      margin: 0 0 12px 0;
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 251, 240, 0.85);
+      border: 1.5px solid #9d7a47;
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-height: 44px;
+      color: #21150a;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      background: #fff9e8;
+      border-color: #6b4714;
+    }
+
+    .choice-btn.correct {
+      background: #d8f0df;
+      border-color: #2c7a4b;
+      color: #133d24;
+    }
+
+    .choice-btn.wrong {
+      background: #f7dad6;
+      border-color: #b83a2b;
+      color: #5a150e;
+    }
+
+    .dispatch-feedback {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(26, 43, 76, 0.1);
+      border: 1px solid rgba(26, 43, 76, 0.3);
+      font-size: 14px;
+      line-height: 1.4;
+      color: #1a2436;
+    }
+
+    .dispatch-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
+    /* ---------- FIELD GUIDE MODAL ---------- */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0;
+    }
+
+    .guide-card {
+      background: rgba(255, 246, 224, 0.06);
+      border: 1.5px solid rgba(201, 154, 69, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .guide-card:hover {
+      border-color: var(--brass-bright);
+      background: rgba(242, 203, 108, 0.12);
+    }
+
+    .guide-card.completed {
+      border-color: #7cc99b;
+      background: rgba(58, 125, 92, 0.16);
+    }
+
+    .guide-card.active-site {
+      border-color: #ffe08a;
+      box-shadow: 0 0 12px rgba(242, 203, 108, 0.3);
+    }
+
+    .guide-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .guide-root {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--brass-bright);
+      text-transform: uppercase;
+    }
+
+    .guide-origin {
+      font-size: 12px;
+      color: #bfa987;
+    }
+
+    .guide-meaning {
+      font-size: 14px;
+      color: var(--parchment);
+      margin-bottom: 4px;
+    }
+
+    .guide-words {
+      font-size: 12px;
+      color: #c5b496;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 244, 214, 0.07);
+      border: 1px solid rgba(201, 154, 69, 0.45);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-num {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--brass-bright);
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      color: #cbb894;
+    }
+
+    /* ---------- RESPONSIVE / PHONE LANDSCAPE ---------- */
+    @media (max-width: 900px), (max-height: 460px) {
+      #ui-overlay {
+        padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(8px + var(--safe-left));
+      }
+      .hud-plate {
+        padding: 3px 8px;
+        min-height: 32px;
+        gap: 6px;
+      }
+      .hud-label {
+        font-size: 12px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .root-pill {
+        font-size: 12px;
+        padding: 1px 7px;
+      }
+      .icon-btn {
+        min-height: 34px;
+        padding: 4px 9px;
+        font-size: 13px;
+      }
+      .tool-dock {
+        padding: 4px 7px;
+        gap: 5px;
+      }
+      .tool-btn, .clear-btn, .forge-btn {
+        min-height: 40px;
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      .tool-btn img {
+        width: 20px;
+        height: 20px;
+      }
+      .museum-plaque {
+        padding: 14px 18px;
+      }
+      .dispatch-card {
+        padding: 14px 16px;
+      }
+      #toast-banner {
+        top: calc(44px + var(--safe-top));
+        font-size: 13px;
+        padding: 4px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <div id="ui-overlay">
+      <!-- Top HUD -->
+      <div id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-plate hud-site-badge">
+            <span class="root-pill" id="hud-root-pill">CHRON</span>
+            <span class="hud-label" id="hud-site-label">Site 1/8</span>
+          </div>
+          <div class="hud-plate">
+            <span class="hud-label">Constellations</span>
+            <span class="hud-value" id="hud-constellations">0/8</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-plate">
+            <span class="hud-label">Score</span>
+            <span class="hud-value" id="hud-score">0</span>
+          </div>
+          <div class="hud-plate" title="Expedition Integrity">
+            <span class="hud-label">Integrity</span>
+            <span class="hearts-row" id="hud-lives"></span>
+          </div>
+          <button id="btn-guide" class="icon-btn" type="button" aria-label="Field Guide">Field Guide</button>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">Sound On</button>
+        </div>
+      </div>
+
+      <!-- Floating Toast -->
+      <div id="toast-banner" role="status" aria-live="polite"></div>
+
+      <!-- Bottom Tool & Anvil Dock -->
+      <div id="hud-bottom" class="hidden">
+        <div class="tool-dock interactive">
+          <button id="tool-slot" class="tool-btn active" type="button" title="Slot or drag revealed shards (1)">
+            <span>Slot Shard</span>
+          </button>
+          <button id="tool-chisel" class="tool-btn" type="button" title="Chip crust off buried shards (2)">
+            <img src="assets/sprites/tool_chisel.png" alt="">
+            <span>Etch Chisel</span>
+          </button>
+          <button id="tool-compass" class="tool-btn" type="button" title="Reveal meanings &amp; highlight target shards (3)">
+            <img src="assets/sprites/tool_compass.png" alt="">
+            <span>Root Compass</span>
+          </button>
+          <div class="dock-divider"></div>
+          <button id="btn-clear" class="clear-btn" type="button" title="Clear Anvil slots">Clear</button>
+          <button id="btn-forge" class="forge-btn" type="button" disabled title="Forge slotted morphemes (Enter)">Forge Word</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen Overlay -->
+    <div id="screen-title" class="modal-backdrop title-backdrop">
+      <div class="museum-plaque">
+        <div class="plaque-kicker">Etymology Expedition • Grades 5–8</div>
+        <h1 class="plaque-title">Root Shard Constellations</h1>
+        <p class="plaque-subtitle">
+          Excavate carved Greek &amp; Latin morpheme tablets, fuse them on the Translation Anvil to light up word-family constellations, and decode real scientific &amp; historical headlines.
+        </p>
+        <div class="root-ribbon">
+          <span class="ribbon-chip">chron</span>
+          <span class="ribbon-chip">rupt</span>
+          <span class="ribbon-chip">bio</span>
+          <span class="ribbon-chip">geo</span>
+          <span class="ribbon-chip">tele</span>
+          <span class="ribbon-chip">dict</span>
+          <span class="ribbon-chip">struct</span>
+          <span class="ribbon-chip">port</span>
+        </div>
+        <div class="cta-row">
+          <button id="btn-start" class="primary-cta" type="button">Begin Expedition</button>
+          <button id="btn-continue" class="secondary-cta hidden" type="button">Continue Dig</button>
+        </div>
+        <div class="title-hint" id="title-controls-hint">
+          Use Etch Chisel on encrusted tablets • Slot shards into the Anvil • Click Forge Word
+        </div>
+      </div>
+    </div>
+
+    <!-- Headline Decoding Modal -->
+    <div id="modal-headline" class="modal-backdrop hidden">
+      <div class="dispatch-card">
+        <div class="dispatch-masthead">
+          <span class="dispatch-pub" id="headline-pub">Museum Expedition Dispatch</span>
+          <span class="dispatch-badge" id="headline-root-badge">ROOT: CHRON</span>
+        </div>
+        <h2 class="dispatch-headline" id="headline-text"></h2>
+        <p class="dispatch-prompt" id="headline-prompt">Using root logic alone, what does the highlighted word mean?</p>
+        <div class="choice-list" id="headline-choices"></div>
+        <div class="dispatch-feedback hidden" id="headline-feedback"></div>
+        <div class="dispatch-footer">
+          <button id="btn-headline-next" class="primary-cta hidden" type="button">Next Dig Site</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Field Guide Modal -->
+    <div id="modal-guide" class="modal-backdrop hidden">
+      <div class="museum-plaque">
+        <div class="plaque-kicker">Archeologist's Lexicon</div>
+        <h2 class="plaque-title" style="font-size: 28px; margin-bottom: 6px;">Root Constellation Map</h2>
+        <p class="plaque-subtitle" style="margin-bottom: 10px;">Select any dig site to excavate its root family or review discovered words.</p>
+        <div class="guide-grid" id="guide-grid"></div>
+        <div class="cta-row">
+          <button id="btn-guide-close" class="primary-cta" type="button" style="font-size: 16px; padding: 8px 22px; min-height: 44px;">Return to Workbench</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Screen (Victory / Game Over) -->
+    <div id="screen-end" class="modal-backdrop hidden">
+      <div class="museum-plaque">
+        <div class="plaque-kicker" id="end-kicker">Expedition Complete</div>
+        <h2 class="plaque-title" id="end-title">Constellations Restored!</h2>
+        <p class="plaque-subtitle" id="end-subtitle"></p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-num" id="end-score">0</div>
+            <div class="stat-lbl">Total Score</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="end-constellations">0/8</div>
+            <div class="stat-lbl">Constellations</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="end-headlines">0/8</div>
+            <div class="stat-lbl">Headlines Decoded</div>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button id="btn-restart" class="primary-cta" type="button">New Expedition</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

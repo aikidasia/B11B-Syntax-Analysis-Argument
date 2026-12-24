@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Headline Thermostat — Connotation &amp; Denotation Desk</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'EditorialSerif';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'DeskMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-ink: #0f1722;
+      --paper-cream: #f8f3e8;
+      --paper-edge: #e2d6be;
+      --ink-dark: #1a2230;
+      --ink-muted: #526072;
+      --cool-strong: #0ea5e9;
+      --cool-soft: #38bdf8;
+      --neutral-tone: #94a3b8;
+      --warm-soft: #f59e0b;
+      --warm-strong: #f97316;
+      --coral-pop: #ef4444;
+      --emerald-ok: #10b981;
+      --brass: #d4a44a;
+      --panel-dark: rgba(15, 23, 34, 0.88);
+      --panel-border: rgba(212, 164, 74, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-ink);
+      color: var(--paper-cream);
+      font-family: 'DeskMono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Diegetic UI Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel-dark);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+      margin-left: 52px; /* Clear top-left host Play menu on phones/embed */
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .hud-title {
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: clamp(16px, 2vw, 22px);
+      color: var(--paper-cream);
+      letter-spacing: 0.02em;
+    }
+
+    .hud-round {
+      font-size: 13px;
+      color: var(--brass);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(212, 164, 74, 0.14);
+      border: 1px solid rgba(212, 164, 74, 0.35);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .stat-label {
+      color: #94a3b8;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-value {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--paper-cream);
+    }
+
+    .trust-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .trust-bar-track {
+      width: 68px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .trust-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--emerald-ok);
+      border-radius: 999px;
+      transition: width 0.35s ease, background-color 0.35s ease;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--paper-cream);
+      font-family: 'DeskMono', monospace;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--brass);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main Workspace Grid */
+    #desk-stage {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(155px, 200px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+      padding-top: 10px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Left column spacer for Phaser Editorial Avatar */
+    #avatar-anchor {
+      position: relative;
+      height: 100%;
+      min-height: 160px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    #avatar-slot {
+      width: 168px;
+      height: 168px;
+      flex-shrink: 0;
+    }
+
+    .stamp-pill {
+      flex-shrink: 0;
+      padding: 3px 10px;
+      border-radius: 6px;
+      border: 2px solid currentColor;
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transform: rotate(-3deg);
+      animation: stampSlam 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stampSlam {
+      0% { transform: rotate(-12deg) scale(1.45); opacity: 0; }
+      70% { transform: rotate(-2deg) scale(0.95); opacity: 1; }
+      100% { transform: rotate(-3deg) scale(1); opacity: 1; }
+    }
+
+    .avatar-caption {
+      background: rgba(15, 23, 34, 0.86);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      text-align: center;
+      width: 100%;
+      max-width: 186px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .avatar-role {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
+
+    .avatar-mood {
+      font-size: 12px;
+      color: var(--paper-cream);
+      margin-top: 2px;
+    }
+
+    /* Right column: Editorial Desk Cards */
+    #desk-column {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      max-height: 100%;
+      justify-content: center;
+    }
+
+    /* Top Row: Brief + Literal Fact */
+    .brief-card {
+      background: var(--panel-dark);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brief-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brief-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .brief-badge.tone-positive {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid #f59e0b;
+      color: #fde68a;
+    }
+
+    .brief-badge.tone-neutral {
+      background: rgba(148, 163, 184, 0.2);
+      border: 1px solid #cbd5e1;
+      color: #f1f5f9;
+    }
+
+    .brief-badge.tone-negative {
+      background: rgba(14, 165, 233, 0.2);
+      border: 1px solid #38bdf8;
+      color: #bae6fd;
+    }
+
+    .brief-pub {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .brief-goal {
+      font-size: 13px;
+      color: #e2e8f0;
+      line-height: 1.35;
+    }
+
+    .fact-strip {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--brass);
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .fact-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--brass);
+      white-space: nowrap;
+    }
+
+    /* Newspaper Proof Sheet */
+    .proof-sheet {
+      background: var(--paper-cream);
+      color: var(--ink-dark);
+      border-radius: 12px;
+      border: 2px solid var(--paper-edge);
+      padding: 12px 18px 14px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      position: relative;
+      transition: transform 0.18s ease;
+    }
+
+    .proof-masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #1e293b;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #475569;
+    }
+
+    .proof-headline {
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: clamp(20px, 2.7vw, 31px);
+      line-height: 1.24;
+      color: var(--ink-dark);
+      text-align: center;
+      margin: 4px 0 6px;
+      overflow-wrap: break-word;
+    }
+
+    .headline-word {
+      display: inline-block;
+      padding: 1px 10px 2px;
+      margin: 0 2px;
+      border-radius: 7px;
+      border-bottom: 3px solid currentColor;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+
+    .headline-word.pop {
+      transform: scale(1.08);
+    }
+
+    .headline-word.lvl-neg2 { background: rgba(14, 165, 233, 0.2); color: #0369a1; }
+    .headline-word.lvl-neg1 { background: rgba(56, 189, 248, 0.18); color: #0284c7; }
+    .headline-word.lvl-0    { background: rgba(100, 116, 139, 0.18); color: #334155; }
+    .headline-word.lvl-pos1 { background: rgba(245, 158, 11, 0.22); color: #b45309; }
+    .headline-word.lvl-pos2 { background: rgba(249, 115, 22, 0.24); color: #c2410c; }
+
+    .proof-nuance {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      min-height: 18px;
+    }
+
+    /* Connotation Thermostat Slider Panel */
+    .thermostat-card {
+      background: var(--panel-dark);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px 16px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .thermo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .thermo-scale-labels {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .thermo-readout {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      letter-spacing: 0.05em;
+      transition: color 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Spectrum Track */
+    .slider-zone {
+      position: relative;
+      padding: 20px 14px 6px;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .target-zone-bracket {
+      position: absolute;
+      top: 0;
+      height: 16px;
+      border-radius: 6px 6px 0 0;
+      border: 1.5px solid;
+      border-bottom: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      pointer-events: none;
+      transition: left 0.25s ease, width 0.25s ease, color 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .target-zone-bracket.tone-negative {
+      border-color: #38bdf8;
+      background: rgba(14, 165, 233, 0.16);
+      color: #bae6fd;
+    }
+    .target-zone-bracket.tone-neutral {
+      border-color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.18);
+      color: #f8fafc;
+    }
+    .target-zone-bracket.tone-positive {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+    }
+
+    .spectrum-bar {
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 25%, #cbd5e1 50%, #f59e0b 75%, #ea580c 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 0 14px rgba(255, 255, 255, 0.08);
+    }
+
+    .spectrum-ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px;
+      pointer-events: none;
+    }
+
+    .spectrum-tick-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(15, 23, 34, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .slider-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--paper-cream);
+      border: 4px solid var(--brass);
+      box-shadow: 0 0 0 4px rgba(212, 164, 74, 0.28), 0 4px 12px rgba(0, 0, 0, 0.55);
+      transition: left 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+      pointer-events: none;
+    }
+
+    /* Word Stops Row */
+    .word-stops {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .word-stop-btn {
+      min-height: 44px;
+      padding: 6px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(30, 41, 59, 0.68);
+      color: #cbd5e1;
+      font-family: 'DeskMono', monospace;
+      font-size: clamp(11px, 1.3vw, 13px);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      overflow-wrap: break-word;
+      text-align: center;
+    }
+
+    .word-stop-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .word-stop-btn.active {
+      background: var(--paper-cream);
+      color: var(--ink-dark);
+      border-color: var(--brass);
+      font-weight: 700;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .word-stop-num {
+      font-size: 10px;
+      opacity: 0.72;
+    }
+
+    /* Action & Feedback Row */
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-hint {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .primary-btn {
+      min-height: 46px;
+      padding: 10px 22px;
+      border-radius: 10px;
+      border: 2px solid #f59e0b;
+      background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+      color: #fffbeb;
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: 17px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(180, 83, 9, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn.next-mode {
+      border-color: #38bdf8;
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+      box-shadow: 0 6px 18px rgba(3, 105, 161, 0.4);
+    }
+
+    /* Feedback Banner */
+    .feedback-banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid;
+      animation: fadeSlideUp 0.22s ease;
+    }
+
+    .feedback-banner.hit {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: #34d399;
+      color: #d1fae5;
+    }
+
+    .feedback-banner.miss {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: #f87171;
+      color: #fee2e2;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Title & Summary Modal Overlays */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(10, 15, 24, 0.62);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .editorial-modal {
+      width: min(560px, 100%);
+      background: var(--paper-cream);
+      color: var(--ink-dark);
+      border: 3px solid var(--brass);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #9a6b24;
+      border-bottom: 1px solid var(--paper-edge);
+      padding-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.08;
+      margin: 0;
+      color: var(--ink-dark);
+    }
+
+    .modal-subtitle {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .spectrum-preview-pill {
+      height: 10px;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 25%, #94a3b8 50%, #f59e0b 75%, #ea580c 100%);
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+    }
+
+    .summary-stat {
+      background: rgba(26, 34, 48, 0.06);
+      border: 1px solid var(--paper-edge);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .summary-stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .summary-stat-val {
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: 24px;
+      color: var(--ink-dark);
+      margin-top: 2px;
+    }
+
+    .grade-badge {
+      font-family: 'EditorialSerif', Georgia, serif;
+      font-size: 38px;
+      width: 68px;
+      height: 68px;
+      margin: 0 auto;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a2230;
+      color: #fde68a;
+      border: 3px solid var(--brass);
+    }
+
+    /* Responsive: Landscape Phone (844x390) & Compact Height */
+    @media (max-height: 480px) {
+      #ui-root {
+        padding: 4px 10px;
+      }
+      #hud-bar {
+        padding: 2px 10px;
+        gap: 6px;
+        border-radius: 9px;
+      }
+      .hud-title {
+        font-size: 14px;
+      }
+      .hud-round, .stat-value {
+        font-size: 12px;
+      }
+      .icon-btn {
+        min-width: 36px;
+        min-height: 32px;
+        padding: 2px 8px;
+      }
+      #desk-stage {
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 8px;
+        padding-top: 4px;
+      }
+      #desk-column {
+        gap: 4px;
+      }
+      .brief-card {
+        padding: 5px 10px;
+        gap: 3px;
+      }
+      .brief-badge {
+        padding: 2px 8px;
+        font-size: 10px;
+      }
+      .brief-goal {
+        display: none;
+      }
+      .fact-strip {
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      .proof-sheet {
+        padding: 5px 12px 6px;
+      }
+      .proof-masthead,
+      .proof-nuance {
+        display: none;
+      }
+      .proof-headline {
+        font-size: 17px;
+        margin: 0;
+        line-height: 1.2;
+      }
+      .thermostat-card {
+        padding: 5px 10px 6px;
+        gap: 4px;
+      }
+      .thermo-header {
+        display: none;
+      }
+      .slider-zone {
+        padding: 15px 10px 3px;
+      }
+      .spectrum-bar {
+        height: 11px;
+      }
+      .slider-thumb {
+        width: 24px;
+        height: 24px;
+      }
+      .word-stop-btn {
+        min-height: 36px;
+        padding: 2px 2px;
+        font-size: 11px;
+        gap: 0;
+      }
+      .feedback-banner {
+        padding: 4px 10px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .control-hint {
+        font-size: 10px;
+      }
+      .primary-btn {
+        min-height: 44px;
+        padding: 6px 16px;
+        font-size: 15px;
+      }
+      .avatar-caption {
+        padding: 4px 6px;
+      }
+      #avatar-slot {
+        width: 100px;
+        height: 100px;
+      }
+      #avatar-anchor {
+        gap: 6px;
+        min-height: 120px;
+      }
+      .avatar-role { font-size: 9px; }
+      .avatar-mood { font-size: 11px; }
+      .editorial-modal {
+        padding: 12px 18px;
+        gap: 8px;
+      }
+      .modal-title { font-size: 24px; }
+      .modal-subtitle { font-size: 12px; }
+    }
+
+    /* Responsive: Portrait Phone / Narrow Editor Pane */
+    @media (max-width: 700px) and (min-height: 481px) {
+      #desk-stage {
+        grid-template-columns: 1fr;
+        align-content: start;
+      }
+      #avatar-anchor {
+        display: none;
+      }
+      .word-stop-btn {
+        font-size: 11px;
+        padding: 6px 2px;
+      }
+      .hud-brand .hud-title {
+        font-size: 15px;
+      }
+      .trust-bar-track {
+        width: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Persistent Top HUD -->
+    <header id="hud-bar" class="interactive hidden">
+      <div class="hud-brand">
+        <span class="hud-title">Headline Thermostat</span>
+        <span id="hud-round" class="hud-round">1 / 8</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-chip">
+          <span class="stat-label">Trust</span>
+          <div class="trust-meter-wrap">
+            <div class="trust-bar-track">
+              <div id="hud-trust-bar" class="trust-bar-fill"></div>
+            </div>
+            <span id="hud-trust" class="stat-value">100%</span>
+          </div>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Circ.</span>
+          <span id="hud-circ" class="stat-value">50,000</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)">🔊</button>
+      </div>
+    </header>
+
+    <!-- Active Desk Stage -->
+    <main id="desk-stage" class="hidden">
+      <div id="avatar-anchor">
+        <div id="avatar-slot"></div>
+        <div class="avatar-caption">
+          <div class="avatar-role">Copy Chief</div>
+          <div id="avatar-mood" class="avatar-mood">Calibrating...</div>
+        </div>
+      </div>
+
+      <section id="desk-column">
+        <!-- Brief & Literal Core Fact -->
+        <div class="brief-card interactive">
+          <div class="brief-header">
+            <span id="brief-badge" class="brief-badge tone-positive">Flattering Profile • Positive</span>
+            <span id="brief-pub" class="brief-pub">The Metro Chronicle</span>
+          </div>
+          <div id="brief-goal" class="brief-goal"></div>
+          <div class="fact-strip">
+            <span class="fact-tag">Core Fact</span>
+            <span id="core-fact"></span>
+          </div>
+        </div>
+
+        <!-- Live Newspaper Proof Sheet -->
+        <div id="proof-sheet" class="proof-sheet interactive">
+          <div class="proof-masthead">
+            <span>Front Page Proof</span>
+            <span id="proof-edition">Edition #1</span>
+          </div>
+          <h2 id="proof-headline" class="proof-headline"></h2>
+          <div id="proof-nuance" class="proof-nuance"></div>
+        </div>
+
+        <!-- Connotation Number-Line Thermostat -->
+        <div class="thermostat-card interactive">
+          <div class="thermo-header">
+            <div class="thermo-scale-labels">
+              <span style="color:#38bdf8;">❄ Cool / Negative</span>
+              <span>•</span>
+              <span style="color:#e2e8f0;">Neutral</span>
+              <span>•</span>
+              <span style="color:#fbbf24;">Warm / Positive ☀</span>
+            </div>
+            <span id="thermo-readout" class="thermo-readout">0 • NEUTRAL</span>
+          </div>
+
+          <div id="slider-zone" class="slider-zone" role="slider" aria-label="Connotation Thermostat Slider" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0" tabindex="0">
+            <div id="target-bracket" class="target-zone-bracket tone-positive">Target Zone</div>
+            <div class="spectrum-bar">
+              <div class="spectrum-ticks">
+                <span class="spectrum-tick-dot"></span>
+                <span class="spectrum-tick-dot"></span>
+                <span class="spectrum-tick-dot"></span>
+                <span class="spectrum-tick-dot"></span>
+                <span class="spectrum-tick-dot"></span>
+              </div>
+              <div id="slider-thumb" class="slider-thumb"></div>
+            </div>
+          </div>
+
+          <div id="word-stops" class="word-stops"></div>
+
+          <div id="feedback-banner" class="feedback-banner hidden"></div>
+
+          <div class="action-row">
+            <span id="control-hint" class="control-hint">Drag slider or ← / → keys • Enter to Publish</span>
+            <button id="btn-publish" class="primary-btn" type="button">Publish Headline</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="editorial-modal">
+      <div class="modal-kicker">Editorial Desk • Connotation &amp; Denotation</div>
+      <h1 class="modal-title">Headline Thermostat</h1>
+      <p class="modal-subtitle">
+        You are the Copy Chief. Keep the literal fact intact, then slide the connotation thermostat to match each audience brief—from cool critical reviews to warm flattering profiles.
+      </p>
+      <div class="spectrum-preview-pill"></div>
+      <div class="legend-row">
+        <span>-2 Critical</span>
+        <span>0 Objective</span>
+        <span>+2 Flattering</span>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button" style="width:100%;">Start Editorial Shift</button>
+    </div>
+  </div>
+
+  <!-- Shift Summary / Game Over Overlay -->
+  <div id="summary-modal" class="modal-backdrop hidden">
+    <div class="editorial-modal">
+      <div id="summary-kicker" class="modal-kicker">Shift Complete</div>
+      <div id="summary-grade" class="grade-badge">A</div>
+      <h2 id="summary-title" class="modal-title">Front Page Ready!</h2>
+      <p id="summary-subtitle" class="modal-subtitle"></p>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div class="summary-stat-label">Public Trust</div>
+          <div id="sum-trust" class="summary-stat-val">100%</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-label">Circulation</div>
+          <div id="sum-circ" class="summary-stat-val">95,000</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-label">Accuracy</div>
+          <div id="sum-acc" class="summary-stat-val">7 / 8</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-label">Final Score</div>
+          <div id="sum-score" class="summary-stat-val">1,050</div>
+        </div>
+      </div>
+      <button id="btn-replay" class="primary-btn" type="button" style="width:100%;">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

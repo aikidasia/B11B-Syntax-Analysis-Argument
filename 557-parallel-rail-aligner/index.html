@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Parallel Rail Aligner</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b111b;
+      font-family: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+      color: #e8f1fa;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding-left: 48px; /* Clear top-left host menu button */
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: rgba(11, 18, 30, 0.84);
+      border: 1px solid rgba(56, 217, 245, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-plate.timer-warn {
+      border-color: rgba(255, 179, 64, 0.85);
+      box-shadow: 0 0 14px rgba(255, 179, 64, 0.3);
+    }
+
+    .hud-plate.timer-danger {
+      border-color: rgba(255, 82, 82, 0.95);
+      box-shadow: 0 0 18px rgba(255, 82, 82, 0.45);
+      animation: pulseDanger 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseDanger {
+      from { background: rgba(45, 12, 18, 0.88); }
+      to { background: rgba(95, 18, 28, 0.92); }
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #8ba6c4;
+    }
+
+    .hud-value {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f0f8ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-value.cyan { color: #38d9f5; }
+    .hud-value.emerald { color: #34e89e; }
+    .hud-value.amber { color: #ffb340; }
+
+    /* Station progress track */
+    .station-track {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .station-node {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: rgba(139, 166, 196, 0.25);
+      border: 1px solid rgba(139, 166, 196, 0.45);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .station-node.aligned {
+      background: #34e89e;
+      border-color: #7cffc8;
+      box-shadow: 0 0 8px rgba(52, 232, 158, 0.7);
+    }
+
+    .station-node.active {
+      background: #38d9f5;
+      border-color: #b4f3ff;
+      transform: scale(1.22);
+      box-shadow: 0 0 10px rgba(56, 217, 245, 0.85);
+    }
+
+    .station-node.delayed {
+      background: #ff5252;
+      border-color: #ff9c9c;
+      box-shadow: 0 0 8px rgba(255, 82, 82, 0.7);
+    }
+
+    .hud-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(11, 18, 30, 0.86);
+      border: 1px solid rgba(56, 217, 245, 0.4);
+      color: #e8f1fa;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      background: rgba(24, 42, 68, 0.95);
+      border-color: #38d9f5;
+      outline: none;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom contextual hint */
+    #hud-footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+
+    #control-hint {
+      background: rgba(11, 18, 30, 0.76);
+      border: 1px solid rgba(56, 217, 245, 0.25);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 13px;
+      color: #b5cbe2;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+
+    /* Modal Overlays (Title, Pause, Summary) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(10, 18, 32, 0.52), rgba(7, 11, 20, 0.84));
+      pointer-events: auto;
+    }
+
+    .transit-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(165deg, rgba(16, 26, 42, 0.94), rgba(9, 15, 26, 0.96));
+      border: 1px solid rgba(56, 217, 245, 0.45);
+      border-radius: 14px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .transit-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #38d9f5, #34e89e, #ffb340);
+    }
+
+    .route-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+      background: rgba(56, 217, 245, 0.14);
+      border: 1px solid rgba(56, 217, 245, 0.45);
+      color: #38d9f5;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .route-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34e89e;
+      box-shadow: 0 0 8px #34e89e;
+    }
+
+    .card-title {
+      font-size: clamp(28px, 4.5vw, 42px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f4faff;
+      text-shadow: 0 2px 12px rgba(56, 217, 245, 0.25);
+    }
+
+    .card-subtitle {
+      font-size: 15px;
+      line-height: 1.48;
+      color: #c2d6ea;
+    }
+
+    .example-strip {
+      background: rgba(7, 13, 22, 0.78);
+      border: 1px solid rgba(139, 166, 196, 0.25);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+    }
+
+    .example-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag-bad {
+      color: #ff9c78;
+      background: rgba(255, 107, 74, 0.16);
+      border: 1px solid rgba(255, 107, 74, 0.4);
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .tag-good {
+      color: #34e89e;
+      background: rgba(52, 232, 158, 0.15);
+      border: 1px solid rgba(52, 232, 158, 0.45);
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(8, 14, 24, 0.75);
+      border: 1px solid rgba(56, 217, 245, 0.24);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-box .hud-label {
+      font-size: 11px;
+    }
+
+    .stat-box .hud-value {
+      font-size: 22px;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .primary-btn {
+      flex: 1;
+      min-width: 180px;
+      min-height: 48px;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(95deg, #27c5e8, #28dfa0);
+      color: #06131f;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(56, 217, 245, 0.38);
+      transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.08);
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.45;
+      cursor: wait;
+    }
+
+    .record-line {
+      font-size: 13px;
+      color: #8ba6c4;
+      letter-spacing: 0.04em;
+    }
+
+    .record-line strong {
+      color: #38d9f5;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px) {
+      .transit-card {
+        padding: 14px 18px;
+        gap: 10px;
+      }
+      .card-title {
+        font-size: 24px;
+      }
+      .card-subtitle {
+        font-size: 13px;
+      }
+      .example-strip {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .hud-plate {
+        padding: 4px 9px;
+      }
+      .hud-value {
+        font-size: 16px;
+      }
+      #control-hint {
+        display: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      #hud-bar {
+        padding-left: 44px;
+        gap: 6px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .hud-value {
+        font-size: 15px;
+      }
+      .station-node {
+        width: 9px;
+        height: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Gameplay HUD -->
+    <div id="hud-bar" class="hidden">
+      <div class="hud-group">
+        <div id="timer-plate" class="hud-plate">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value cyan">75.0s</span>
+        </div>
+        <div class="hud-plate">
+          <span class="hud-label">ROUTE</span>
+          <span id="hud-station" class="hud-value">1 / 10</span>
+          <div id="station-track" class="station-track" aria-label="Station progress"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plate">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value emerald">0</span>
+        </div>
+        <div class="hud-plate">
+          <span class="hud-label">STREAK</span>
+          <span id="hud-streak" class="hud-value amber">x0</span>
+        </div>
+        <button id="btn-mute" class="hud-btn interactive" type="button" aria-label="Toggle Mute">SFX ON</button>
+        <button id="btn-pause" class="hud-btn interactive" type="button" aria-label="Pause Game">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- Bottom Contextual Control Hint -->
+    <div id="hud-footer" class="hidden">
+      <div id="control-hint">Click any phrase on the approaching track to cycle its grammatical form until all slots match.</div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="transit-card">
+      <div class="route-badge">
+        <span class="route-dot"></span>
+        <span>SYNTACTIC EXPRESS // G7–G8 PARALLEL STRUCTURE</span>
+      </div>
+      <h1 class="card-title">Parallel Rail Aligner</h1>
+      <p class="card-subtitle">
+        Keep the high-speed monorail gliding smoothly across 10 elevated track segments. Spot the mismatched phrase in each list, conjunction, or comparison and cycle it into parallel symmetry before the train arrives.
+      </p>
+      <div class="example-strip">
+        <div class="example-row">
+          <span class="tag-bad">UNALIGNED</span>
+          <span>hiking, swimming, and <u>to bike</u></span>
+        </div>
+        <div class="example-row">
+          <span class="tag-good">SYMMETRIC</span>
+          <span>hiking, swimming, and <strong>biking</strong></span>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button id="btn-start" class="primary-btn" type="button" disabled>Start Route</button>
+      </div>
+      <div id="title-record" class="record-line">BEST SCORE: <strong>0</strong> &nbsp;|&nbsp; ROUTES CLEARED: <strong>0</strong></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay-backdrop hidden">
+    <div class="transit-card">
+      <div class="route-badge">
+        <span class="route-dot"></span>
+        <span>CONTROL TOWER HOLD</span>
+      </div>
+      <h2 class="card-title">Route Paused</h2>
+      <p class="card-subtitle">Monorail holds position on the elevated viaduct. Resume when ready to align the remaining parallel tracks.</p>
+      <div class="actions-row">
+        <button id="btn-resume" class="primary-btn" type="button">Resume Route</button>
+        <button id="btn-restart-pause" class="hud-btn interactive" type="button">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary Overlay (Win / Loss) -->
+  <div id="summary-overlay" class="overlay-backdrop hidden">
+    <div class="transit-card">
+      <div id="summary-badge" class="route-badge">
+        <span class="route-dot"></span>
+        <span id="summary-badge-text">TERMINAL ARRIVAL</span>
+      </div>
+      <h2 id="summary-title" class="card-title">Route Complete</h2>
+      <p id="summary-subtitle" class="card-subtitle">All parallel track profiles locked into smooth symmetry.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="hud-label">FINAL SCORE</span>
+          <span id="stat-score" class="hud-value emerald">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">TRACKS ALIGNED</span>
+          <span id="stat-aligned" class="hud-value cyan">0 / 10</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">BEST STREAK</span>
+          <span id="stat-streak" class="hud-value amber">x0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">TIME LEFT</span>
+          <span id="stat-time" class="hud-value">0.0s</span>
+        </div>
+      </div>
+      <div id="summary-record" class="record-line">HIGH SCORE: <strong>0</strong></div>
+      <div class="actions-row">
+        <button id="btn-play-again" class="primary-btn" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

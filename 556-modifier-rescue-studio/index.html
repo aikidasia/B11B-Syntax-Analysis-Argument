@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Modifier Rescue Studio</title>
+  <style>
+    @font-face {
+      font-family: 'Bangers';
+      src: url('assets/fonts/Bangers-Regular.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #1e1b2e;
+      --paper: #fff8e7;
+      --paper-warm: #f7e9c6;
+      --teal: #1aa6a6;
+      --teal-dark: #107878;
+      --amber: #ffb703;
+      --amber-dark: #d98a00;
+      --coral: #ef476f;
+      --coral-dark: #c2284d;
+      --green: #2ec46c;
+      --green-dark: #1a914b;
+      --blue: #3a86ff;
+      --shadow: 4px 4px 0px #1e1b2e;
+      --shadow-sm: 2px 2px 0px #1e1b2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #f5e6c8;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Main HUD & Studio Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    /* Top Studio Bar */
+    .studio-topbar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 44px;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      padding: 5px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.1;
+    }
+
+    .hud-pill.take-pill {
+      background: var(--amber);
+      font-family: 'Bangers', sans-serif;
+      font-size: 20px;
+      letter-spacing: 1px;
+      padding: 4px 14px;
+    }
+
+    .hud-pill.type-pill {
+      background: #e0f7fa;
+      color: #0b5d69;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-pill.type-pill.dangling {
+      background: #ffe3ec;
+      color: #9e1b44;
+    }
+
+    .hud-pill.clock-pill {
+      font-family: 'Bangers', sans-serif;
+      font-size: 20px;
+      letter-spacing: 1px;
+      min-width: 82px;
+      justify-content: center;
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .hud-pill.clock-pill.penalty {
+      background: var(--coral);
+      color: #fff;
+      transform: scale(1.12);
+    }
+
+    .hud-pill.score-pill {
+      font-family: 'Bangers', sans-serif;
+      font-size: 20px;
+      letter-spacing: 1px;
+      background: #e6ffed;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      min-width: 44px;
+      min-height: 40px;
+      padding: 4px 10px;
+      font-family: 'Bangers', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.8px;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s;
+    }
+
+    .icon-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    /* Storyboard Viewport Window (transparent so Phaser canvas shows through!) */
+    .stage-row {
+      flex: 1 1 42%;
+      min-height: 150px;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      position: relative;
+      pointer-events: none;
+    }
+
+    #stage-frame {
+      position: relative;
+      width: 100%;
+      max-width: 880px;
+      height: 100%;
+      border: 4px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      background: transparent;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      background: rgba(30, 27, 46, 0.88);
+      color: #fff8e7;
+      border: 2px solid #fff8e7;
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-family: 'Bangers', sans-serif;
+      font-size: 16px;
+      letter-spacing: 1px;
+      pointer-events: none;
+    }
+
+    .literal-banner {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100% - 20px);
+      background: rgba(255, 248, 231, 0.95);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      padding: 4px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--ink);
+      pointer-events: none;
+      white-space: normal;
+      line-height: 1.25;
+    }
+
+    .literal-banner.fixed {
+      background: #d8f9e3;
+      border-color: var(--green-dark);
+      color: #0e4f28;
+    }
+
+    .literal-banner.bugged {
+      background: #ffe8ee;
+      border-color: var(--coral-dark);
+      color: #7d112d;
+    }
+
+    /* Bottom Phrase-Tiling Studio Desk */
+    .workspace-panel {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      background: rgba(255, 248, 231, 0.96);
+      border: 4px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .workspace-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .directive-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #3a3456;
+    }
+
+    /* 2D Phrase-Tiling Grid Track */
+    .sentence-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #f1e4c4;
+      border: 3px dashed #8c7b5b;
+      border-radius: 12px;
+      min-height: 60px;
+    }
+
+    .phrase-slot {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border-radius: 10px;
+      transition: transform 0.12s, background 0.12s;
+    }
+
+    .phrase-slot.drop-hover {
+      transform: scale(1.06);
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .phrase-tile {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 8px 13px;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
+      line-height: 1.2;
+    }
+
+    .phrase-tile:hover {
+      transform: translateY(-2px);
+    }
+
+    .phrase-tile.modifier-tile {
+      background: #fff1b8;
+      border-color: #b56500;
+      border-style: dashed;
+    }
+
+    .phrase-tile.locked-tile {
+      background: #ede7d9;
+      border-color: #7c7260;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .phrase-tile.subject-slot-tile {
+      background: #dff6ff;
+      border-color: #0b6991;
+    }
+
+    .phrase-tile.selected {
+      background: #c7e7ff;
+      border-color: var(--blue);
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 5px 0 var(--ink);
+    }
+
+    .phrase-tile.hint-glow {
+      animation: hintPulse 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes hintPulse {
+      from { box-shadow: 0 0 0 2px var(--amber), var(--shadow-sm); }
+      to { box-shadow: 0 0 0 6px var(--coral), var(--shadow-sm); }
+    }
+
+    .tile-tag {
+      font-family: 'Bangers', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      background: var(--ink);
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .phrase-tile.modifier-tile .tile-tag {
+      background: #b56500;
+    }
+
+    .sentence-period {
+      font-family: 'Bangers', sans-serif;
+      font-size: 28px;
+      line-height: 1;
+      padding-left: 2px;
+      color: var(--ink);
+    }
+
+    /* Subject Supply Tray (for Dangling Modifier levels) */
+    .supply-tray {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      background: #e6f4f1;
+      border: 3px solid var(--teal-dark);
+      border-radius: 12px;
+    }
+
+    .supply-tray.visible {
+      display: flex;
+    }
+
+    .supply-label {
+      font-family: 'Bangers', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.8px;
+      color: var(--teal-dark);
+    }
+
+    .supply-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .supply-chip {
+      min-height: 44px;
+      padding: 8px 13px;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.1s, background 0.12s;
+    }
+
+    .supply-chip:hover {
+      background: #fff6d6;
+      transform: translateY(-2px);
+    }
+
+    .supply-chip.active-choice {
+      background: #bceeff;
+      border-color: var(--blue);
+    }
+
+    .supply-chip:active {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    /* Action Controls + Assistant Row */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .comic-btn {
+      pointer-events: auto;
+      min-height: 46px;
+      padding: 8px 20px;
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      font-family: 'Bangers', sans-serif;
+      font-size: 23px;
+      letter-spacing: 1.2px;
+      color: #ffffff;
+      text-shadow: 2px 2px 0 var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s;
+    }
+
+    .comic-btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: none;
+    }
+
+    .comic-btn.action-btn {
+      background: var(--green);
+      min-width: 150px;
+    }
+
+    .comic-btn.action-btn:hover {
+      background: #26b35f;
+    }
+
+    .comic-btn.reset-btn {
+      background: #7b8794;
+      font-size: 19px;
+      padding: 8px 14px;
+    }
+
+    .comic-btn.hint-btn {
+      background: var(--amber);
+      color: var(--ink);
+      text-shadow: none;
+      font-size: 19px;
+      padding: 8px 14px;
+    }
+
+    .comic-btn.swap-btn {
+      background: var(--blue);
+      font-size: 18px;
+      padding: 8px 14px;
+      display: none;
+    }
+
+    .comic-btn.swap-btn.visible {
+      display: inline-flex;
+    }
+
+    /* Quirky Cartoon Assistant Widget */
+    .assistant-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 260px;
+      min-width: 0;
+    }
+
+    .assistant-avatar {
+      width: 54px;
+      height: 54px;
+      flex: 0 0 54px;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      background-color: #fff3c4;
+      background-image: url('assets/sprites/assistant_sheet_4x1.png');
+      background-size: 400% 100%;
+      background-repeat: no-repeat;
+      background-position: 0% 50%;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .assistant-avatar.eureka { background-position: 33.333% 50%; }
+    .assistant-avatar.shocked { background-position: 66.666% 50%; }
+
+    .assistant-bubble {
+      flex: 1 1 auto;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 6px 11px;
+      font-size: 13.5px;
+      line-height: 1.3;
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .assistant-name {
+      font-family: 'Bangers', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.8px;
+      color: var(--teal-dark);
+      margin-right: 4px;
+    }
+
+    /* Floating Drag Ghost */
+    #drag-ghost {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      display: none;
+      transform: translate(-50%, -50%) rotate(-2deg) scale(1.06);
+      box-shadow: 6px 8px 0 rgba(30, 27, 46, 0.35);
+    }
+
+    /* Fullscreen Overlays (Title & Summary) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(30, 27, 46, 0.42);
+      pointer-events: auto;
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .comic-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--paper);
+      border: 5px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 24px 26px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-logo {
+      font-family: 'Bangers', sans-serif;
+      font-size: clamp(40px, 6vw, 58px);
+      line-height: 1;
+      letter-spacing: 2px;
+      color: var(--amber);
+      -webkit-text-stroke: 2px var(--ink);
+      text-shadow: 4px 4px 0 var(--ink);
+      margin: 0;
+    }
+
+    .title-subtitle {
+      font-size: 16px;
+      line-height: 1.4;
+      color: #342f4d;
+      margin: 0;
+      max-width: 460px;
+    }
+
+    .title-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .start-cta {
+      background: var(--coral);
+      font-size: 30px;
+      padding: 12px 34px;
+      min-height: 56px;
+    }
+
+    .start-cta:hover {
+      background: #dc355d;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 10px 6px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #655d80;
+    }
+
+    .stat-value {
+      font-family: 'Bangers', sans-serif;
+      font-size: 28px;
+      color: var(--ink);
+      letter-spacing: 1px;
+    }
+
+    /* Compact Phone Landscape (e.g. 844x390) */
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 4px 8px;
+        gap: 4px;
+      }
+      .studio-topbar {
+        min-height: 30px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 2px 8px;
+        font-size: 12px;
+        border-width: 2px;
+      }
+      .hud-pill.take-pill, .hud-pill.clock-pill, .hud-pill.score-pill {
+        font-size: 15px;
+      }
+      .icon-btn {
+        min-height: 30px;
+        min-width: 36px;
+        font-size: 14px;
+        border-width: 2px;
+      }
+      .stage-row {
+        flex: 1 1 32%;
+        min-height: 86px;
+      }
+      .stage-badge {
+        font-size: 13px;
+        padding: 2px 7px;
+        top: 4px;
+        left: 6px;
+      }
+      .literal-banner {
+        font-size: 12px;
+        padding: 2px 8px;
+        bottom: 4px;
+        border-width: 2px;
+      }
+      .workspace-panel {
+        padding: 5px 8px;
+        gap: 4px;
+        border-width: 3px;
+      }
+      .sentence-grid {
+        padding: 4px 6px;
+        min-height: 38px;
+        gap: 5px;
+      }
+      .supply-tray {
+        padding: 4px 7px;
+        gap: 3px;
+        border-width: 2px;
+      }
+      .supply-label {
+        font-size: 12px;
+      }
+      .supply-options {
+        gap: 5px;
+      }
+      .phrase-tile, .supply-chip {
+        min-height: 32px;
+        padding: 3px 8px;
+        font-size: 12.5px;
+        border-width: 2px;
+      }
+      .controls-row {
+        gap: 6px;
+      }
+      .comic-btn {
+        min-height: 34px;
+        font-size: 16px;
+        padding: 3px 11px;
+        border-width: 2px;
+      }
+      .comic-btn.action-btn {
+        min-width: 112px;
+      }
+      .assistant-avatar {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-width: 2px;
+      }
+      .assistant-bubble {
+        font-size: 11.5px;
+        padding: 3px 7px;
+        border-width: 2px;
+        line-height: 1.2;
+      }
+      .workspace-header, .directive-text {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .comic-card {
+        padding: 18px 16px;
+      }
+      .phrase-tile, .supply-chip {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD & Phrase-Tiling Overlay -->
+  <div id="ui-layer" style="visibility: hidden;">
+    <header class="studio-topbar">
+      <div class="topbar-left">
+        <div class="hud-pill take-pill" id="hud-take">TAKE 1 / 7</div>
+        <div class="hud-pill type-pill" id="hud-type">DANGLING MODIFIER</div>
+      </div>
+      <div class="topbar-right">
+        <div class="hud-pill score-pill" id="hud-score">★ 0</div>
+        <div class="hud-pill clock-pill" id="hud-clock">03:00</div>
+        <button class="icon-btn" id="btn-mute" aria-label="Toggle Sound">🔊 SFX</button>
+      </div>
+    </header>
+
+    <div class="stage-row">
+      <div id="stage-frame">
+        <div class="stage-badge" id="stage-title">SCENE 1: THE WALKING RAINCLOUD</div>
+        <div class="literal-banner bugged" id="literal-banner">LITERAL ENGINE: A grumpy raincloud walks to school in sneakers!</div>
+      </div>
+    </div>
+
+    <section class="workspace-panel" aria-label="Sentence Storyboard Editor">
+      <div class="workspace-header">
+        <span class="directive-text" id="directive-text">Drag or tap phrases to fix the literal animation bug!</span>
+      </div>
+
+      <div class="sentence-grid" id="sentence-grid"></div>
+
+      <div class="supply-tray" id="supply-tray">
+        <div class="supply-label">SUBJECT SUPPLY TRAY — Tap or drag the true subject clause into the blue slot:</div>
+        <div class="supply-options" id="supply-options"></div>
+      </div>
+
+      <div class="controls-row">
+        <div class="assistant-box">
+          <div class="assistant-avatar" id="assistant-avatar"></div>
+          <div class="assistant-bubble" id="assistant-bubble">
+            <span id="assistant-text">SKETCH: Watch what the animation engine drew! Tap Hint if you need a clue.</span>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="comic-btn hint-btn" id="btn-hint">💡 HINT</button>
+          <button class="comic-btn swap-btn" id="btn-assist-swap">✨ FIX STEP</button>
+          <button class="comic-btn reset-btn" id="btn-reset">↺ RESET</button>
+          <button class="comic-btn action-btn" id="btn-action">🎬 ACTION!</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Drag Ghost -->
+  <div id="drag-ghost" class="phrase-tile"></div>
+
+  <!-- Title Overlay (sits over live animated Phaser storyboard!) -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="comic-card">
+      <div class="assistant-avatar eureka" style="width: 78px; height: 78px; flex: 0 0 78px;"></div>
+      <h1 class="title-logo">MODIFIER RESCUE STUDIO</h1>
+      <p class="title-subtitle">
+        Our literal cartoon engine animates every misplaced &amp; dangling modifier word-for-word!
+        Rearrange stray phrases and supply missing subjects so each scene makes real-world sense.
+      </p>
+      <div class="title-pills">
+        <span class="hud-pill type-pill">MISPLACED MODIFIERS</span>
+        <span class="hud-pill type-pill dangling">DANGLING MODIFIERS</span>
+        <span class="hud-pill">7 COMIC SCENES</span>
+      </div>
+      <button class="comic-btn start-cta" id="btn-start">🎬 START DIRECTING</button>
+    </div>
+  </div>
+
+  <!-- Studio Wrap / Level Complete Summary Overlay -->
+  <div id="summary-overlay" class="modal-overlay hidden">
+    <div class="comic-card">
+      <div class="assistant-avatar eureka" style="width: 74px; height: 74px; flex: 0 0 74px;"></div>
+      <h2 class="title-logo" id="summary-heading">THAT'S A WRAP!</h2>
+      <p class="title-subtitle" id="summary-sub">
+        Every modifier is right next to its true subject—the studio audience is cheering!
+      </p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="stat-label">SCENES FIXED</div>
+          <div class="stat-value" id="stat-fixed">7 / 7</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">SCORE</div>
+          <div class="stat-value" id="stat-score">1400</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">TIME LEFT</div>
+          <div class="stat-value" id="stat-time">02:15</div>
+        </div>
+      </div>
+      <button class="comic-btn start-cta" id="btn-replay">🎬 PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
