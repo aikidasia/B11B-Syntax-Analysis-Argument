@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>The Curator's Rail</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --wood-dark: #23140c;
+      --wood-mid: #3c2214;
+      --wood-warm: #58331e;
+      --brass: #d4a653;
+      --brass-bright: #f2cf7e;
+      --brass-dark: #8c6423;
+      --parchment: #f7eed9;
+      --parchment-edge: #e4d2ad;
+      --ink: #2b1a10;
+      --ink-muted: #654733;
+      --gold-glow: #ffd86b;
+      --crimson: #a8322c;
+      --emerald: #2c6e58;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--wood-dark);
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hud-top.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: linear-gradient(180deg, rgba(44, 25, 14, 0.94), rgba(29, 16, 9, 0.96));
+      border: 2px solid var(--brass-dark);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 207, 126, 0.35);
+      border-radius: 10px;
+      padding: 6px 14px;
+      color: var(--parchment);
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--brass);
+    }
+
+    .hud-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--parchment);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #6e4516, #4b2d0d);
+      border: 1.5px solid var(--brass);
+      color: var(--brass-bright);
+      font-weight: 700;
+      font-size: 15px;
+      transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    .streak-badge.hot {
+      background: linear-gradient(180deg, #b8731e, #854b0f);
+      box-shadow: 0 0 12px rgba(255, 216, 107, 0.45);
+      transform: scale(1.06);
+    }
+
+    .seals-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 18px;
+    }
+
+    .seal-pip {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f5d688, #c4882a 65%, #7a4b0f);
+      border: 1px solid #ffe9ad;
+      box-shadow: 0 0 6px rgba(242, 207, 126, 0.45);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .seal-pip.lost {
+      background: rgba(90, 62, 46, 0.45);
+      border-color: rgba(140, 100, 35, 0.35);
+      box-shadow: none;
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .brass-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--parchment);
+      background: linear-gradient(180deg, #5e3820, #3a2011);
+      border: 1.5px solid var(--brass);
+      border-radius: 8px;
+      padding: 7px 12px;
+      min-height: 38px;
+      min-width: 38px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 232, 179, 0.25);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .brass-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .brass-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    /* Right Inspection Desk (Excerpt Card + Power-Ups) */
+    .desk-column {
+      position: fixed;
+      top: max(68px, calc(env(safe-area-inset-top) + 60px));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: min(390px, 36vw);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateX(16px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .desk-column.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .parchment-card {
+      pointer-events: auto;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at top right, rgba(255, 245, 214, 0.85), transparent 65%),
+        linear-gradient(180deg, #faf2df 0%, #f1e2c2 100%);
+      border: 2.5px solid var(--brass-dark);
+      border-radius: 12px;
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.5),
+        inset 0 0 0 2px rgba(212, 166, 83, 0.35),
+        inset 0 0 24px rgba(139, 94, 42, 0.14);
+      padding: 14px 16px;
+      color: var(--ink);
+      overflow-y: auto;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px solid rgba(140, 100, 35, 0.38);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .book-meta {
+      min-width: 0;
+    }
+
+    .book-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .book-author {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-style: italic;
+      margin-top: 2px;
+    }
+
+    .clue-pill {
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(140, 100, 35, 0.15);
+      border: 1px solid rgba(140, 100, 35, 0.45);
+      color: #6b4312;
+      white-space: nowrap;
+    }
+
+    .clue-pill.tricky {
+      background: rgba(168, 50, 44, 0.13);
+      border-color: rgba(168, 50, 44, 0.45);
+      color: #8a231e;
+    }
+
+    .excerpt-body {
+      font-size: 15.5px;
+      line-height: 1.56;
+      color: #2b1a10;
+      flex: 1 1 auto;
+    }
+
+    .excerpt-empty {
+      font-size: 15px;
+      color: var(--ink-muted);
+      font-style: italic;
+      text-align: center;
+      padding: 28px 8px;
+    }
+
+    .clue-phrase {
+      display: inline;
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 2px;
+      transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+      border-bottom: 1.5px dotted rgba(140, 100, 35, 0.42);
+    }
+
+    .clue-phrase:hover {
+      background: rgba(212, 166, 83, 0.22);
+    }
+
+    .clue-phrase.found {
+      background: linear-gradient(180deg, rgba(255, 224, 117, 0.72), rgba(240, 189, 72, 0.62));
+      border-bottom: 2px solid #b57410;
+      box-shadow: 0 0 8px rgba(242, 193, 78, 0.55);
+      color: #2a1404;
+      font-weight: 700;
+    }
+
+    .clue-phrase.red-herring-hit {
+      background: rgba(168, 50, 44, 0.18);
+      border-bottom: 2px dashed #a8322c;
+      color: #6e201c;
+      text-decoration: line-through;
+    }
+
+    .clue-phrase.red-herring-dimmed {
+      opacity: 0.52;
+      border-bottom: none;
+    }
+
+    .clue-notes {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(140, 100, 35, 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 28px;
+    }
+
+    .clue-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #fff3c4;
+      border: 1px solid #c98f24;
+      color: #5e3807;
+    }
+
+    .clue-tag.herring {
+      background: #fae2df;
+      border-color: #b84a44;
+      color: #7d1f1b;
+    }
+
+    .card-hint {
+      margin-top: 6px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Power-up Brass Tray */
+    .powerup-tray {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .powerup-btn {
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 6px;
+      min-height: 64px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(62, 36, 20, 0.96), rgba(35, 20, 11, 0.98));
+      border: 2px solid var(--brass-dark);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 207, 126, 0.3);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      transition: transform 0.12s ease, border-color 0.2s ease, filter 0.15s ease;
+    }
+
+    .powerup-btn:hover:not(:disabled) {
+      border-color: var(--brass-bright);
+      filter: brightness(1.1);
+    }
+
+    .powerup-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .powerup-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .powerup-btn.active {
+      border-color: var(--gold-glow);
+      box-shadow: 0 0 14px rgba(255, 216, 107, 0.55);
+    }
+
+    .powerup-icon {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+    }
+
+    .powerup-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.1;
+      text-align: center;
+      color: var(--parchment);
+    }
+
+    .powerup-count {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--brass);
+      color: var(--wood-dark);
+    }
+
+    .powerup-key {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--brass-bright);
+      opacity: 0.85;
+    }
+
+    /* Status / Feedback Toast Banner */
+    .toast-banner {
+      position: fixed;
+      top: max(70px, calc(env(safe-area-inset-top) + 62px));
+      left: 31%;
+      transform: translateX(-50%) translateY(-10px);
+      pointer-events: none;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--parchment);
+      background: linear-gradient(180deg, rgba(48, 28, 15, 0.96), rgba(28, 15, 8, 0.97));
+      border: 2px solid var(--brass);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 25;
+      text-align: center;
+      max-width: 46vw;
+    }
+
+    .toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast-banner.error {
+      border-color: #d95b52;
+      background: linear-gradient(180deg, rgba(110, 28, 23, 0.96), rgba(66, 15, 12, 0.98));
+    }
+
+    .toast-banner.success {
+      border-color: var(--gold-glow);
+      background: linear-gradient(180deg, rgba(44, 88, 66, 0.96), rgba(24, 54, 40, 0.98));
+    }
+
+    /* Fullscreen Modal Overlays (Title & Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(24, 13, 7, 0.45), rgba(14, 7, 4, 0.78));
+      pointer-events: auto;
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-parchment {
+      width: min(560px, 92vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background:
+        radial-gradient(circle at top, rgba(255, 248, 224, 0.92), transparent 70%),
+        linear-gradient(180deg, #faf2df 0%, #ead6b0 100%);
+      border: 3px solid var(--brass-dark);
+      border-radius: 16px;
+      box-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 3px rgba(212, 166, 83, 0.42);
+      padding: 24px 28px;
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .title-eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #8c5a18;
+      margin-bottom: 4px;
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: #2c170a;
+      text-shadow: 0 1px 0 rgba(255, 245, 214, 0.9);
+    }
+
+    .title-subtitle {
+      font-size: 16px;
+      line-height: 1.48;
+      color: #4f3320;
+      margin: 0 auto 16px;
+      max-width: 460px;
+    }
+
+    .genre-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .genre-chip {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(60, 34, 20, 0.1);
+      border: 1px solid rgba(140, 100, 35, 0.45);
+      color: #422614;
+    }
+
+    .primary-cta {
+      cursor: pointer;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff8e6;
+      background: linear-gradient(180deg, #9c5d1d 0%, #6d3c0f 100%);
+      border: 2px solid var(--brass-bright);
+      border-radius: 12px;
+      padding: 12px 34px;
+      min-height: 50px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 236, 179, 0.5);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .controls-caption {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #6b4932;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 18px;
+      text-align: left;
+    }
+
+    .summary-cell {
+      background: rgba(60, 34, 20, 0.08);
+      border: 1px solid rgba(140, 100, 35, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .summary-cell-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #785237;
+    }
+
+    .summary-cell-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #2b1a10;
+    }
+
+    /* Compact Landscape Phone Responsive Adjustments */
+    @media (max-height: 460px), (max-width: 900px) {
+      .hud-plate {
+        gap: 10px;
+        padding: 4px 10px;
+      }
+      .hud-value {
+        font-size: 16px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .desk-column {
+        top: max(54px, calc(env(safe-area-inset-top) + 48px));
+        width: min(320px, 39vw);
+        gap: 6px;
+      }
+      .parchment-card {
+        padding: 9px 11px;
+      }
+      .book-title {
+        font-size: 15px;
+      }
+      .book-author {
+        font-size: 11.5px;
+      }
+      .excerpt-body {
+        font-size: 13.5px;
+        line-height: 1.42;
+      }
+      .powerup-btn {
+        min-height: 48px;
+        padding: 4px 4px;
+      }
+      .powerup-icon {
+        width: 22px;
+        height: 22px;
+      }
+      .powerup-name {
+        font-size: 11px;
+      }
+      .modal-parchment {
+        padding: 16px 18px;
+      }
+      .title-heading {
+        font-size: 28px;
+      }
+      .title-subtitle {
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .powerup-key {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-top">
+      <div class="hud-plate">
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Wave</span>
+          <span id="hud-wave" class="hud-value">1</span>
+        </div>
+        <div id="hud-streak" class="streak-badge">x1 Streak</div>
+        <div class="hud-stat">
+          <span class="hud-label">Seals</span>
+          <div id="hud-seals" class="seals-row"></div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-mute" class="brass-btn" type="button" aria-label="Toggle Sound">Sound: On</button>
+        <button id="btn-restart" class="brass-btn" type="button" aria-label="Restart Shift">Reset</button>
+      </div>
+    </div>
+
+    <!-- Floating Feedback Toast -->
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+
+    <!-- Right Inspection Desk -->
+    <div id="desk-column" class="desk-column">
+      <section class="parchment-card" aria-label="Book Excerpt Inspection">
+        <div class="card-header">
+          <div class="book-meta">
+            <h2 id="book-title" class="book-title">Awaiting Volume...</h2>
+            <div id="book-author" class="book-author">Sorting rail warming up</div>
+          </div>
+          <span id="clue-pill" class="clue-pill">Clues 0/2</span>
+        </div>
+        <div id="excerpt-body" class="excerpt-body">
+          <div class="excerpt-empty">Books are arriving on the brass sorting rail...</div>
+        </div>
+        <div id="clue-notes" class="clue-notes"></div>
+        <div class="card-hint">
+          <span id="card-hint-text">Tap signature clues, then route to a shelf</span>
+        </div>
+      </section>
+
+      <div class="powerup-tray" aria-label="Curator Power-Ups">
+        <button id="pwr-cat" class="powerup-btn" type="button">
+          <span class="powerup-key">Q</span>
+          <span id="pwr-cat-count" class="powerup-count">1</span>
+          <img class="powerup-icon" src="assets/sprites/cat_companion.png" alt="Sorting Cat">
+          <span class="powerup-name">Sorting Cat</span>
+        </button>
+        <button id="pwr-magnify" class="powerup-btn" type="button">
+          <span class="powerup-key">W</span>
+          <span id="pwr-magnify-count" class="powerup-count">1</span>
+          <img class="powerup-icon" src="assets/sprites/icon_magnifying_glass.png" alt="Magnifying Glass">
+          <span class="powerup-name">Magnify</span>
+        </button>
+        <button id="pwr-magnet" class="powerup-btn" type="button">
+          <span class="powerup-key">E</span>
+          <span id="pwr-magnet-count" class="powerup-count">1</span>
+          <img class="powerup-icon" src="assets/sprites/icon_magnet.png" alt="Shelf Magnet">
+          <span class="powerup-name">Magnet</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-parchment">
+      <div class="title-eyebrow">Boutique Literary Sorting</div>
+      <h1 class="title-heading">The Curator's Rail</h1>
+      <p class="title-subtitle">
+        Examine 4-sentence opening excerpts, highlight signature genre clues, and switch the brass gate to shelve every volume accurately.
+      </p>
+      <div class="genre-chips">
+        <span class="genre-chip">1 · Memoir</span>
+        <span class="genre-chip">2 · Allegory</span>
+        <span class="genre-chip">3 · Satire</span>
+        <span class="genre-chip">4 · Editorial</span>
+        <span class="genre-chip">5 · Technical Manual</span>
+        <span class="genre-chip">6 · Biography</span>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">Open the Shop</button>
+      <div id="title-controls-caption" class="controls-caption">
+        Click shelves or press 1–6 to route · Drag books directly · Q/W/E for Power-Ups
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Shift Summary Overlay -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-parchment">
+      <div class="title-eyebrow">Evening Ledger Closed</div>
+      <h2 class="title-heading">Shift Summary</h2>
+      <p id="summary-rank" class="title-subtitle">Well curated! Your shelves gleam with literary order.</p>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="summary-cell-label">Final Score</div>
+          <div id="sum-score" class="summary-cell-val">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-cell-label">Best Score</div>
+          <div id="sum-best" class="summary-cell-val">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-cell-label">Books Shelved</div>
+          <div id="sum-shelved" class="summary-cell-val">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-cell-label">Best Streak</div>
+          <div id="sum-streak" class="summary-cell-val">x1</div>
+        </div>
+      </div>
+      <button id="btn-play-again" class="primary-cta" type="button">Start New Shift</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

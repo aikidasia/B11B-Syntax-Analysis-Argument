@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Vault Source Sorter</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --wood-dark: #21140b;
+      --wood-mid: #3a2414;
+      --parchment: #f6ecd7;
+      --parchment-deep: #ead9b7;
+      --ink: #25190f;
+      --ink-muted: #5a4432;
+      --brass: #d4a14a;
+      --brass-bright: #f5d380;
+      --primary-bg: #8a511c;
+      --primary-border: #e5b259;
+      --secondary-bg: #1e595a;
+      --secondary-border: #6ec4bd;
+      --crimson: #a8332a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--wood-dark);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    /* --- TITLE OVERLAY --- */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at center, rgba(25, 14, 7, 0.56), rgba(15, 8, 4, 0.84));
+      z-index: 40;
+    }
+
+    .archival-plaque {
+      width: min(640px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #faf1de 0%, #ead8b5 100%);
+      color: var(--ink);
+      border: 3px solid var(--brass);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(90, 56, 26, 0.25);
+      padding: 24px 28px;
+      text-align: center;
+    }
+
+    .crest-badge {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #6b4319;
+      background: rgba(212, 161, 74, 0.24);
+      border: 1px solid #c6913d;
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 4.4vw, 44px);
+      line-height: 1.08;
+      color: #2c180a;
+      letter-spacing: 0.01em;
+    }
+
+    .title-subtitle {
+      margin: 0 auto 14px;
+      max-width: 520px;
+      font-size: 16px;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+
+    .step-card {
+      background: rgba(255, 250, 238, 0.78);
+      border: 1px solid rgba(150, 108, 52, 0.4);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .step-card strong {
+      display: block;
+      font-size: 14px;
+      color: #3b200d;
+      margin-bottom: 3px;
+    }
+
+    .step-card span {
+      display: block;
+      font-size: 12.5px;
+      line-height: 1.32;
+      color: #533e2b;
+    }
+
+    .title-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #6b451f;
+    }
+
+    .btn-primary-cta {
+      appearance: none;
+      border: 2px solid #f4cf7a;
+      background: linear-gradient(180deg, #9a5b1f 0%, #6f3b11 100%);
+      color: #fff6e0;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 20px;
+      padding: 12px 34px;
+      min-height: 48px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(45, 20, 4, 0.38);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary-cta:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .controls-note {
+      margin: 12px 0 0;
+      font-size: 12.5px;
+      color: #6b523b;
+    }
+
+    /* --- TOP HUD --- */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: auto minmax(260px, 1fr) auto;
+      align-items: start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-cluster {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(31, 18, 10, 0.9);
+      border: 2px solid rgba(212, 161, 74, 0.72);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .timer-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      color: #fce2a6;
+      letter-spacing: 0.04em;
+    }
+
+    .timer-readout.is-low {
+      color: #ff7c6e;
+      animation: pulseWarn 0.8s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { opacity: 1; }
+      to { opacity: 0.55; }
+    }
+
+    .era-pill {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f6e7c8;
+      border-left: 3px solid var(--brass);
+      padding-left: 8px;
+      white-space: nowrap;
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .score-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      color: #ffe299;
+    }
+
+    .streak-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #9ed7cf;
+    }
+
+    .hud-icon-btn {
+      appearance: none;
+      background: rgba(66, 41, 22, 0.92);
+      color: #f6e7c8;
+      border: 1px solid rgba(212, 161, 74, 0.65);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-height: 36px;
+      min-width: 44px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .hud-icon-btn:hover {
+      background: rgba(94, 58, 30, 0.96);
+    }
+
+    .hud-icon-btn.is-muted {
+      opacity: 0.65;
+    }
+
+    /* Research Question Plaque */
+    .rq-bar {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(42, 26, 14, 0.95) 0%, rgba(28, 17, 9, 0.95) 100%);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rq-header-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .rq-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #231409;
+      background: var(--brass-bright);
+      border-radius: 5px;
+      padding: 1px 6px;
+      flex-shrink: 0;
+    }
+
+    .rq-question {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff3da;
+      line-height: 1.25;
+    }
+
+    .rq-slots-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pair-slot {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px dashed rgba(240, 210, 150, 0.5);
+      color: rgba(246, 232, 200, 0.72);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .pair-slot--primary.is-filled {
+      border-style: solid;
+      border-color: var(--primary-border);
+      background: rgba(168, 98, 30, 0.45);
+      color: #ffebc2;
+    }
+
+    .pair-slot--secondary.is-filled {
+      border-style: solid;
+      border-color: var(--secondary-border);
+      background: rgba(34, 108, 106, 0.48);
+      color: #d6f7f3;
+    }
+
+    .pair-plus {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--brass-bright);
+    }
+
+    .btn-pair {
+      margin-left: auto;
+      appearance: none;
+      font-family: 'Space Mono', monospace;
+      font-size: 11.5px;
+      padding: 5px 12px;
+      min-height: 30px;
+      border-radius: 7px;
+      border: 1px solid rgba(212, 161, 74, 0.45);
+      background: rgba(90, 62, 34, 0.45);
+      color: rgba(255, 240, 208, 0.55);
+      cursor: not-allowed;
+    }
+
+    .btn-pair.is-ready {
+      cursor: pointer;
+      border-color: #ffe49c;
+      background: linear-gradient(180deg, #d89b32 0%, #a56817 100%);
+      color: #1f1207;
+      box-shadow: 0 0 12px rgba(245, 211, 128, 0.55);
+    }
+
+    /* Feedback Toast */
+    .feedback-toast {
+      position: fixed;
+      top: 54%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: min(560px, 90vw);
+      padding: 7px 16px;
+      border-radius: 10px;
+      border: 2px solid var(--brass);
+      background: rgba(34, 21, 11, 0.95);
+      color: #fff4de;
+      font-size: 13px;
+      line-height: 1.3;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      z-index: 35;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .feedback-toast strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 1px;
+    }
+
+    .toast--success {
+      border-color: #8ad692;
+      background: rgba(24, 46, 28, 0.95);
+    }
+
+    .toast--pair, .toast--unlock {
+      border-color: #ffe082;
+      background: rgba(58, 38, 12, 0.96);
+    }
+
+    .toast--error {
+      border-color: #f07b6f;
+      background: rgba(68, 20, 18, 0.96);
+    }
+
+    /* --- BOTTOM DOCK: TRAYS + INSPECTION CARD --- */
+    .hud-bottom {
+      display: grid;
+      grid-template-columns: minmax(155px, 22%) minmax(320px, 56%) minmax(155px, 22%);
+      gap: 10px;
+      align-items: stretch;
+      width: 100%;
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+
+    .bin-tray-panel {
+      pointer-events: auto;
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .bin-tray--primary {
+      background: rgba(58, 34, 16, 0.92);
+      border: 2px solid var(--primary-border);
+    }
+
+    .bin-tray--secondary {
+      background: rgba(18, 45, 47, 0.92);
+      border: 2px solid var(--secondary-border);
+    }
+
+    .tray-heading {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #f9e4bc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tray-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .tray-empty {
+      font-size: 12px;
+      line-height: 1.3;
+      color: rgba(246, 236, 215, 0.68);
+      padding: 6px 2px;
+    }
+
+    .tray-chip {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      border-radius: 7px;
+      padding: 6px 8px;
+      min-height: 40px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    .tray-chip--primary {
+      background: rgba(140, 82, 26, 0.55);
+      color: #fff3da;
+    }
+
+    .tray-chip--secondary {
+      background: rgba(34, 96, 95, 0.55);
+      color: #e4faf7;
+    }
+
+    .tray-chip.is-selected {
+      border: 2px solid #ffe594;
+      box-shadow: 0 0 10px rgba(255, 224, 130, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .chip-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .chip-sub {
+      font-size: 11.5px;
+      opacity: 0.88;
+      line-height: 1.18;
+    }
+
+    /* Inspection Card */
+    .inspection-card {
+      pointer-events: auto;
+      background: linear-gradient(180deg, #fbf2df 0%, #ecd9b5 100%);
+      color: var(--ink);
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .inspection-card.lens-active {
+      border-color: #4eb8c7;
+      box-shadow: 0 0 0 2px rgba(96, 206, 224, 0.45), 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .inspect-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(112, 76, 36, 0.28);
+      padding-bottom: 5px;
+    }
+
+    .inspect-title {
+      margin: 0;
+      font-size: 16.5px;
+      line-height: 1.15;
+      color: #29160a;
+    }
+
+    .tool-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      min-height: 30px;
+      border-radius: 7px;
+      border: 1px solid #9e733b;
+      background: #f2e1be;
+      color: #3a2310;
+      cursor: pointer;
+    }
+
+    .tool-btn img {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+    }
+
+    .tool-btn.is-active {
+      background: #1d5d63;
+      color: #e6fbfd;
+      border-color: #6cd6e0;
+    }
+
+    .tool-btn.is-locked {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 10px;
+      font-size: 12.5px;
+      line-height: 1.24;
+    }
+
+    .meta-tag {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .meta-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: #6d4720;
+      flex-shrink: 0;
+    }
+
+    .lens-active .meta-tag--date,
+    .lens-active .meta-tag--proximity {
+      background: rgba(78, 184, 199, 0.22);
+      border-radius: 5px;
+      padding: 1px 4px;
+      outline: 1px solid rgba(35, 130, 145, 0.5);
+    }
+
+    .inspect-excerpt {
+      margin: 0;
+      font-style: italic;
+      font-size: 12.8px;
+      line-height: 1.28;
+      color: #352315;
+      background: rgba(255, 252, 244, 0.65);
+      border-left: 3px solid #c7923f;
+      padding: 4px 8px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .blindspot-row {
+      font-size: 12px;
+      line-height: 1.24;
+      color: #5b3a24;
+      display: flex;
+      gap: 5px;
+      align-items: baseline;
+    }
+
+    .lens-active .blindspot-row {
+      background: rgba(226, 165, 58, 0.28);
+      border-radius: 6px;
+      padding: 3px 6px;
+      color: #2f1809;
+      font-weight: 700;
+    }
+
+    .lens-cue-banner {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #0f3f45;
+      background: rgba(114, 214, 224, 0.3);
+      border: 1px solid #3595a1;
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+
+    .sort-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-sort {
+      appearance: none;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 7px 10px;
+      min-height: 40px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #fff8eb;
+      transition: transform 0.08s ease, filter 0.1s ease;
+    }
+
+    .btn-sort:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-sort--primary {
+      background: linear-gradient(180deg, #9d5c20 0%, #6f3b11 100%);
+      border: 2px solid var(--primary-border);
+    }
+
+    .btn-sort--secondary {
+      background: linear-gradient(180deg, #246869 0%, #164648 100%);
+      border: 2px solid var(--secondary-border);
+    }
+
+    .btn-sort:not(:disabled):hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-next-art {
+      appearance: none;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 6px 10px;
+      min-height: 40px;
+      border-radius: 8px;
+      border: 1px solid #9e733b;
+      background: #e7d2aa;
+      color: #3a2310;
+      cursor: pointer;
+    }
+
+    /* Summary stats grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(255, 250, 238, 0.8);
+      border: 1px solid rgba(150, 108, 52, 0.4);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-box span {
+      display: block;
+      font-family: 'Space Mono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: #6f4a22;
+      margin-bottom: 3px;
+    }
+
+    .stat-box strong {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      color: #2b170a;
+    }
+
+    /* Compact / Mobile Landscape Adaptation (844x390 & narrow editor pane) */
+    @media (max-height: 500px), (max-width: 900px) {
+      #hud-root {
+        padding: 4px 8px;
+      }
+      .hud-top {
+        gap: 6px;
+      }
+      .hud-cluster {
+        padding: 4px 8px;
+      }
+      .timer-readout {
+        font-size: 15px;
+      }
+      .era-pill {
+        display: none;
+      }
+      .rq-bar {
+        padding: 4px 8px;
+        gap: 3px;
+      }
+      .rq-question {
+        font-size: 12px;
+      }
+      .hud-bottom {
+        grid-template-columns: minmax(120px, 21%) minmax(280px, 58%) minmax(120px, 21%);
+        gap: 6px;
+      }
+      .bin-tray-panel {
+        padding: 5px 6px;
+        max-height: 145px;
+      }
+      .inspection-card {
+        padding: 6px 9px;
+        gap: 4px;
+      }
+      .inspect-title {
+        font-size: 14px;
+      }
+      .meta-grid {
+        font-size: 11px;
+        gap: 2px 6px;
+      }
+      .inspect-excerpt {
+        display: none;
+      }
+      .blindspot-row {
+        font-size: 11px;
+      }
+      .btn-sort, .btn-next-art {
+        min-height: 36px;
+        font-size: 12px;
+        padding: 4px 6px;
+      }
+      .steps-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin: 8px 0 10px;
+      }
+      .step-card {
+        padding: 6px 8px;
+      }
+      .step-card strong {
+        font-size: 12px;
+        margin-bottom: 2px;
+      }
+      .step-card span {
+        font-size: 11px;
+        line-height: 1.22;
+      }
+      .archival-plaque {
+        width: min(720px, 95vw);
+        padding: 12px 16px;
+      }
+      .crest-badge {
+        font-size: 10px;
+        padding: 2px 10px;
+        margin-bottom: 4px;
+      }
+      .title-heading {
+        font-size: 26px;
+        margin-bottom: 4px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .title-meta-row {
+        margin-bottom: 8px;
+        font-size: 11px;
+      }
+      .btn-primary-cta {
+        font-size: 17px;
+        padding: 8px 26px;
+        min-height: 44px;
+      }
+      .controls-note {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+      .feedback-toast {
+        top: 50%;
+        font-size: 11.5px;
+        padding: 5px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- TITLE SCREEN OVERLAY -->
+    <div id="title-overlay" class="overlay-backdrop">
+      <div class="archival-plaque">
+        <div class="crest-badge">Museum Research Vault • G6–G8 Historical Literacy</div>
+        <h1 class="title-heading">Vault Source Sorter</h1>
+        <p class="title-subtitle">
+          Catalog incoming historical texts into <strong>Primary Witness</strong> and
+          <strong>Secondary Analysis</strong> trays, spot hidden bias, and pair matching sources to answer Research Questions.
+        </p>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <strong>1. Inspect &amp; Check Lens</strong>
+            <span>Click an artifact on the belt. Use the Magnifying Glass to highlight dates and blind spots.</span>
+          </div>
+          <div class="step-card">
+            <strong>2. Route to Vault Bins</strong>
+            <span>Drag or click to sort eyewitness records vs. later historical analysis. Mistakes cost -6s.</span>
+          </div>
+          <div class="step-card">
+            <strong>3. Pair to Answer</strong>
+            <span>Pick 1 Primary + 1 Secondary source on the same topic to answer the Research Question (+8s).</span>
+          </div>
+        </div>
+
+        <div class="title-meta-row">
+          <span id="title-best-score">Ready for Shift 01</span>
+          <span>•</span>
+          <span>3 Archival Wings • 9 Research Questions</span>
+        </div>
+
+        <button id="btn-start" type="button" class="btn-primary-cta">Start Archivist Shift</button>
+        <p id="title-controls-hint" class="controls-note">
+          Controls: Click/Drag artifacts or press [1] Primary, [2] Secondary, [M] Magnifying Glass, [Tab] Next, [Enter] Pair
+        </p>
+      </div>
+    </div>
+
+    <!-- ACTIVE GAMEPLAY HUD -->
+    <div id="hud-root" class="is-hidden">
+      <div class="hud-top">
+        <div class="hud-cluster">
+          <span id="hud-timer" class="timer-readout">02:00</span>
+          <span id="hud-era" class="era-pill">Maritime Trade &amp; Treaties</span>
+        </div>
+
+        <div class="rq-bar">
+          <div class="rq-header-row">
+            <span id="rq-progress" class="rq-badge">Q 1/9</span>
+            <span id="rq-question" class="rq-question">Loading archival inquiry…</span>
+          </div>
+          <div class="rq-slots-row">
+            <span id="slot-primary" class="pair-slot pair-slot--primary">Pick Primary</span>
+            <span class="pair-plus">+</span>
+            <span id="slot-secondary" class="pair-slot pair-slot--secondary">Pick Secondary</span>
+            <button id="btn-pair" type="button" class="btn-pair" disabled>Pair Sources</button>
+          </div>
+        </div>
+
+        <div class="hud-cluster">
+          <div class="score-block">
+            <span id="hud-score" class="score-num">0</span>
+            <span id="hud-streak" class="streak-tag">Streak 0 (×1)</span>
+          </div>
+          <button id="btn-mute" type="button" class="hud-icon-btn" aria-label="Toggle Audio">Audio</button>
+          <button id="btn-pause" type="button" class="hud-icon-btn" aria-label="Pause Shift">Pause</button>
+        </div>
+      </div>
+
+      <div id="feedback-toast" class="feedback-toast is-hidden" role="status" aria-live="polite"></div>
+
+      <div class="hud-bottom">
+        <!-- Left Tray: Sorted Primary Witness Sources -->
+        <section class="bin-tray-panel bin-tray--primary" aria-label="Primary Witness Tray">
+          <div class="tray-heading">
+            <span>Primary Tray</span>
+            <span>Pick 1</span>
+          </div>
+          <div id="tray-primary-list" class="tray-list"></div>
+        </section>
+
+        <!-- Center: Archival Inspection Card -->
+        <section id="inspection-card" class="inspection-card" aria-label="Artifact Inspection Card">
+          <div class="inspect-header">
+            <h2 id="inspect-title" class="inspect-title">Select an artifact…</h2>
+            <div class="tool-strip">
+              <button id="btn-tool-lens" type="button" class="tool-btn" aria-pressed="false">
+                <img src="assets/sprites/magnifying_glass.png" alt="">
+                <span>Lens [M]</span>
+              </button>
+              <button id="btn-tool-seal" type="button" class="tool-btn is-locked" disabled>
+                Seal (2 Pairs)
+              </button>
+            </div>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-tag">
+              <span class="meta-label">Author:</span>
+              <span id="inspect-author">—</span>
+            </div>
+            <div class="meta-tag meta-tag--date">
+              <span class="meta-label">Date:</span>
+              <span id="inspect-date">—</span>
+            </div>
+            <div class="meta-tag meta-tag--proximity">
+              <span class="meta-label">Proximity:</span>
+              <span id="inspect-proximity">—</span>
+            </div>
+            <div class="meta-tag">
+              <span class="meta-label">Purpose:</span>
+              <span id="inspect-purpose">—</span>
+            </div>
+          </div>
+
+          <p id="inspect-excerpt" class="inspect-excerpt">—</p>
+
+          <div class="blindspot-row">
+            <span class="meta-label">Blind Spot:</span>
+            <span id="inspect-blindspot">—</span>
+          </div>
+
+          <div id="inspect-lens-cue" class="lens-cue-banner is-hidden"></div>
+
+          <div class="sort-actions-row">
+            <button id="btn-sort-primary" type="button" class="btn-sort btn-sort--primary">
+              [1] Primary Witness
+            </button>
+            <button id="btn-sort-secondary" type="button" class="btn-sort btn-sort--secondary">
+              [2] Secondary Analysis
+            </button>
+            <button id="btn-next-artifact" type="button" class="btn-next-art" title="Cycle artifact on belt">
+              Next [Tab]
+            </button>
+          </div>
+        </section>
+
+        <!-- Right Tray: Sorted Secondary Analysis Sources -->
+        <section class="bin-tray-panel bin-tray--secondary" aria-label="Secondary Analysis Tray">
+          <div class="tray-heading">
+            <span>Secondary Tray</span>
+            <span>Pick 1</span>
+          </div>
+          <div id="tray-secondary-list" class="tray-list"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pause-overlay" class="overlay-backdrop is-hidden">
+      <div class="archival-plaque" style="max-width: 420px;">
+        <div class="crest-badge">Shift Paused</div>
+        <h2 class="title-heading" style="font-size: 30px;">Archival Break</h2>
+        <p class="title-subtitle">
+          Remember: <strong>Primary Witness</strong> sources are created firsthand during the event;
+          <strong>Secondary Analysis</strong> sources interpret events afterward.
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <button id="btn-resume" type="button" class="btn-primary-cta">Resume Shift</button>
+          <button id="btn-pause-restart" type="button" class="btn-next-art" style="min-height: 48px; padding: 0 18px;">
+            Restart Shift
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHIFT COMPLETE SUMMARY OVERLAY -->
+    <div id="summary-overlay" class="overlay-backdrop is-hidden">
+      <div class="archival-plaque">
+        <div class="crest-badge">Shift Complete • Archival Report</div>
+        <h2 id="summary-rank" class="title-heading">Research Archivist</h2>
+        <p class="title-subtitle">
+          Your cataloged primary witnesses and secondary analyses have been filed in the museum research vault.
+        </p>
+
+        <div class="summary-grid">
+          <div class="stat-box">
+            <span>Shift Score</span>
+            <strong id="summary-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>Best Score</span>
+            <strong id="summary-best">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>Accuracy</span>
+            <strong id="summary-accuracy">100%</strong>
+          </div>
+          <div class="stat-box">
+            <span>Sources Sorted</span>
+            <strong id="summary-sorted">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>Questions Paired</span>
+            <strong id="summary-pairs">0 / 9</strong>
+          </div>
+          <div class="stat-box">
+            <span>Wings Unlocked</span>
+            <strong id="summary-eras">1 / 3</strong>
+          </div>
+        </div>
+
+        <button id="btn-replay" type="button" class="btn-primary-cta">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

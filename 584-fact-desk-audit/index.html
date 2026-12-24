@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fact Desk Audit</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #f5f0e6;
+      --paper-card: #fcfaf5;
+      --paper-tint: #ede6d8;
+      --ink: #1a1e24;
+      --ink-muted: #505a66;
+      --rule: #d5cbb8;
+      --rule-strong: #232830;
+      --teal: #1d6b6d;
+      --teal-soft: #e3f0ef;
+      --coral: #d1493b;
+      --coral-soft: #fbeae7;
+      --amber: #c47b1d;
+      --amber-soft: #fdf3df;
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-serif);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #app:not(.is-playing) .masthead,
+    #app:not(.is-playing) .workspace,
+    #app:not(.is-playing) .eval-bar {
+      display: none;
+    }
+
+    /* Animated backdrop canvas (visible on title & summary) */
+    #backdrop-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    #backdrop-canvas.hidden {
+      display: none;
+    }
+
+    /* ---------- TOP MASTHEAD HUD ---------- */
+    .masthead {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 18px;
+      padding-top: max(8px, env(safe-area-inset-top));
+      background: var(--paper-card);
+      border-bottom: 2px solid var(--rule-strong);
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .proof-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      background: var(--ink);
+      color: var(--paper-card);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    .deadline-box {
+      flex: 1;
+      max-width: 340px;
+      min-width: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .deadline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .deadline-time {
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .deadline-time.warn {
+      color: var(--amber);
+    }
+
+    .deadline-time.urgent {
+      color: var(--coral);
+    }
+
+    .deadline-track {
+      width: 100%;
+      height: 8px;
+      background: var(--paper-tint);
+      border: 1px solid var(--rule);
+      overflow: hidden;
+    }
+
+    .deadline-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--teal);
+      transition: width 0.2s linear, background-color 0.25s ease;
+    }
+
+    .deadline-fill.warn {
+      background: var(--amber);
+    }
+
+    .deadline-fill.urgent {
+      background: var(--coral);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .mute-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 44px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border: 1.5px solid var(--rule-strong);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .mute-btn:hover {
+      background: var(--paper-tint);
+    }
+
+    .mute-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* ---------- MAIN SPLIT WORKSPACE ---------- */
+    .workspace {
+      position: relative;
+      z-index: 3;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.12fr);
+      gap: 14px;
+      padding: 12px 18px 10px;
+      background: var(--paper);
+    }
+
+    .column-card {
+      background: var(--paper-card);
+      border: 1px solid var(--rule);
+      box-shadow: 0 2px 8px rgba(26, 30, 36, 0.06);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Column: Article Proof */
+    .article-col {
+      padding: 14px 18px 12px;
+      overflow-y: auto;
+      gap: 8px;
+    }
+
+    .desk-kicker {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      color: var(--teal);
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .article-headline {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 21px;
+      line-height: 1.18;
+      color: var(--ink);
+    }
+
+    .article-byline {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    .article-lead {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #2b313a;
+    }
+
+    .claims-prompt {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .claims-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .claim-btn {
+      width: 100%;
+      text-align: left;
+      background: #faf6ed;
+      border: 1.5px solid var(--rule);
+      border-left: 4px solid var(--rule-strong);
+      padding: 8px 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .claim-btn:hover {
+      background: #f4ecdc;
+      border-color: var(--ink);
+    }
+
+    .claim-btn.selected {
+      background: var(--coral-soft);
+      border-color: var(--coral);
+      border-left-color: var(--coral);
+    }
+
+    .claim-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--ink);
+      color: var(--paper-card);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .claim-btn.selected .claim-badge {
+      background: var(--coral);
+    }
+
+    .claim-text {
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      line-height: 1.38;
+      color: var(--ink);
+      flex: 1;
+    }
+
+    .claim-flag-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      background: var(--coral);
+      color: #fff;
+      letter-spacing: 0.05em;
+      display: none;
+      flex-shrink: 0;
+      align-self: center;
+    }
+
+    .claim-btn.selected .claim-flag-tag {
+      display: inline-block;
+    }
+
+    .aligned-btn {
+      margin-top: 2px;
+      width: 100%;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: var(--paper);
+      color: var(--teal);
+      border: 1.5px dashed var(--teal);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .aligned-btn:hover {
+      background: var(--teal-soft);
+    }
+
+    .aligned-btn.selected {
+      background: var(--teal);
+      color: var(--paper-card);
+      border-style: solid;
+    }
+
+    /* Right Column: Interactive Graphic */
+    .graphic-col {
+      padding: 12px 14px 12px;
+      gap: 8px;
+    }
+
+    .graphic-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .graphic-titles {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .graphic-title {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 17px;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .graphic-subtitle {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .tool-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 32px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1.5px solid var(--rule-strong);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .tool-btn:hover {
+      background: var(--paper-tint);
+    }
+
+    .tool-btn.active {
+      background: var(--teal);
+      color: var(--paper-card);
+      border-color: var(--teal);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 165px;
+      width: 100%;
+    }
+
+    #chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* ---------- BOTTOM EVALUATION STRIP ---------- */
+    .eval-bar {
+      position: relative;
+      z-index: 5;
+      background: var(--paper-card);
+      border-top: 2px solid var(--rule-strong);
+      padding: 9px 18px;
+      padding-bottom: max(9px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .medium-block {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .medium-question {
+      font-family: var(--font-serif);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+      flex: 1 1 240px;
+    }
+
+    .medium-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--teal);
+      letter-spacing: 0.06em;
+      margin-right: 6px;
+    }
+
+    .medium-choices {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .medium-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 8px 12px;
+      min-height: 38px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1.5px solid var(--rule-strong);
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .medium-btn:hover {
+      background: var(--paper-tint);
+    }
+
+    .medium-btn.selected {
+      background: var(--ink);
+      color: var(--paper-card);
+    }
+
+    .submit-btn {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 10px 20px;
+      min-height: 44px;
+      background: var(--coral);
+      color: #fff;
+      border: 2px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .submit-btn:active:not(:disabled) {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ---------- OVERLAYS (TITLE / FEEDBACK / SUMMARY) ---------- */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(24, 28, 34, 0.36);
+      backdrop-filter: blur(2px);
+    }
+
+    .overlay.title-overlay {
+      background: transparent;
+      backdrop-filter: none;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .editorial-sheet {
+      width: min(640px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: var(--paper-card);
+      border: 2px solid var(--rule-strong);
+      box-shadow: 8px 8px 0 rgba(26, 30, 36, 0.2);
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sheet-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--teal);
+      border-bottom: 1.5px solid var(--rule-strong);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .hero-title {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .hero-sub {
+      font-size: 16px;
+      line-height: 1.45;
+      color: #2f3640;
+    }
+
+    .feature-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .feature-box {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      padding: 10px 11px;
+    }
+
+    .feature-box h3 {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--coral);
+      margin-bottom: 4px;
+    }
+
+    .feature-box p {
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .primary-cta {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 12px 26px;
+      min-height: 46px;
+      background: var(--teal);
+      color: var(--paper-card);
+      border: 2px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .primary-cta:active {
+      transform: translate(1px, 1px);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .best-record {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Feedback Drawer */
+    .feedback-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .fb-card {
+      background: var(--paper);
+      border: 1.5px solid var(--rule);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .fb-card.ok {
+      border-color: var(--teal);
+      background: var(--teal-soft);
+    }
+
+    .fb-card.miss {
+      border-color: var(--coral);
+      background: var(--coral-soft);
+    }
+
+    .fb-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .fb-card.ok .fb-label {
+      color: var(--teal);
+    }
+
+    .fb-card.miss .fb-label {
+      color: var(--coral);
+    }
+
+    .fb-body {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    /* Summary Ledger */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .summary-tile {
+      background: var(--paper);
+      border: 1.5px solid var(--rule-strong);
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .summary-tile .big {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .summary-tile .lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .ledger-tag {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ledger-badges {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ok-text { color: var(--teal); font-weight: 700; }
+    .miss-text { color: var(--coral); font-weight: 700; }
+
+    /* ---------- RESPONSIVE ADJUSTMENTS (EDITOR PANE & MOBILE LANDSCAPE) ---------- */
+    @media (max-width: 900px) {
+      .masthead {
+        padding: 6px 12px;
+        gap: 8px;
+      }
+      .brand-title {
+        font-size: 16px;
+      }
+      .workspace {
+        padding: 8px 10px;
+        gap: 10px;
+      }
+      .article-col {
+        padding: 10px 12px;
+      }
+      .article-headline {
+        font-size: 17px;
+      }
+      .article-lead, .claim-text {
+        font-size: 13.5px;
+      }
+      .eval-bar {
+        padding: 7px 12px;
+        gap: 10px;
+      }
+      .medium-question {
+        font-size: 13px;
+      }
+      .medium-btn {
+        font-size: 10.5px;
+        padding: 6px 9px;
+        min-height: 34px;
+      }
+      .submit-btn {
+        font-size: 11.5px;
+        padding: 8px 14px;
+        min-height: 38px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .masthead {
+        padding: 4px 10px;
+      }
+      .brand-title {
+        font-size: 14px;
+      }
+      .mute-btn {
+        min-height: 28px;
+        padding: 3px 8px;
+        font-size: 10px;
+      }
+      .workspace {
+        padding: 5px 10px;
+        gap: 8px;
+      }
+      .article-col, .graphic-col {
+        padding: 6px 9px;
+        gap: 4px;
+      }
+      .desk-kicker {
+        font-size: 9px;
+        padding-bottom: 3px;
+      }
+      .article-headline {
+        font-size: 13.5px;
+        line-height: 1.15;
+      }
+      .article-byline,
+      .article-lead,
+      .claims-prompt,
+      .graphic-subtitle {
+        display: none;
+      }
+      .claims-list {
+        gap: 4px;
+      }
+      .claim-btn {
+        padding: 4px 7px;
+        gap: 6px;
+      }
+      .claim-badge {
+        min-width: 18px;
+        height: 18px;
+        font-size: 9.5px;
+      }
+      .claim-text {
+        font-size: 11.5px;
+        line-height: 1.22;
+      }
+      .aligned-btn {
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+      .graphic-head {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .graphic-title {
+        font-size: 13px;
+        line-height: 1.15;
+      }
+      .tool-btn {
+        font-size: 9.5px;
+        padding: 4px 7px;
+        min-height: 26px;
+        white-space: nowrap;
+      }
+      .canvas-wrap {
+        min-height: 120px;
+      }
+      .eval-bar {
+        padding: 5px 10px;
+        gap: 8px;
+      }
+      .medium-question {
+        font-size: 11.5px;
+      }
+      .medium-btn {
+        font-size: 10px;
+        padding: 5px 8px;
+        min-height: 30px;
+      }
+      .submit-btn {
+        font-size: 10.5px;
+        padding: 6px 12px;
+        min-height: 34px;
+      }
+      .editorial-sheet {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .feature-row {
+        display: none;
+      }
+      .feedback-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="backdrop-canvas"></canvas>
+
+    <!-- Top Masthead HUD -->
+    <header class="masthead" id="hud-masthead">
+      <div class="brand-group">
+        <span class="brand-title">Fact Desk Audit</span>
+        <span class="proof-pill" id="proof-counter">PROOF 1 / 5</span>
+      </div>
+
+      <div class="deadline-box" aria-label="Press Deadline Timer">
+        <div class="deadline-header">
+          <span>PRESS DEADLINE</span>
+          <span class="deadline-time" id="deadline-time">03:00</span>
+        </div>
+        <div class="deadline-track">
+          <div class="deadline-fill" id="deadline-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-chip">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-val" id="hud-score">0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">STREAK</span>
+          <span class="stat-val" id="hud-streak">0</span>
+        </div>
+        <button class="mute-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Main Side-by-Side Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Left Column: Article Proof & Claims -->
+      <section class="column-card article-col" aria-label="Article Proof">
+        <div class="desk-kicker">
+          <span id="case-section">CIVIC DESK</span>
+          <span id="case-issue">PROOF 01</span>
+        </div>
+        <h1 class="article-headline" id="case-headline">Loading proof...</h1>
+        <div class="article-byline" id="case-byline"></div>
+        <p class="article-lead" id="case-lead"></p>
+
+        <div class="claims-prompt">STEP 1 · CLICK ANY CLAIM THAT CONTRADICTS THE GRAPHIC (OR MARK ALIGNED)</div>
+        <div class="claims-list" id="claims-list"></div>
+
+        <button class="aligned-btn" id="btn-aligned" type="button">
+          <span>✓</span>
+          <span>NO MISMATCH — PROOF ALIGNED</span>
+        </button>
+      </section>
+
+      <!-- Right Column: Interactive Graphic -->
+      <section class="column-card graphic-col" aria-label="Interactive Graphic">
+        <div class="graphic-head">
+          <div class="graphic-titles">
+            <div class="graphic-title" id="graphic-title">Chart Title</div>
+            <div class="graphic-subtitle" id="graphic-subtitle">Hover or tap data points for hidden math</div>
+          </div>
+          <div class="tool-bar">
+            <button class="tool-btn" id="btn-tool-1" type="button">Toggle 0-Baseline</button>
+            <button class="tool-btn" id="btn-tool-2" type="button">Show Exact Math</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart-canvas"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Evaluation & Submit Strip -->
+    <footer class="eval-bar" id="eval-bar">
+      <div class="medium-block">
+        <div class="medium-question" id="medium-prompt">STEP 2 · Which medium communicates this insight most accurately?</div>
+        <div class="medium-choices" role="group" aria-label="Best Medium Selection">
+          <button class="medium-btn" data-medium="text" type="button">Article Text</button>
+          <button class="medium-btn" data-medium="graphic" type="button">Chart / Map</button>
+          <button class="medium-btn" data-medium="both" type="button">Both Needed</button>
+        </div>
+      </div>
+      <button class="submit-btn" id="btn-submit" type="button" disabled>STAMP &amp; SUBMIT</button>
+    </footer>
+
+    <!-- Title Overlay -->
+    <div class="overlay title-overlay" id="overlay-title">
+      <div class="editorial-sheet">
+        <div class="sheet-kicker">
+          <span>VISUAL-JOURNALISM FACT DESK</span>
+          <span>5 PROOFS · PRESS EDITION</span>
+        </div>
+        <h1 class="hero-title">Fact Desk Audit</h1>
+        <p class="hero-sub">
+          Five magazine proofs are queued for press. Inspect interactive charts and maps, expose truncated axes or swapped legends, and verify which medium communicates each insight best before the press deadline hits.
+        </p>
+        <div class="feature-row">
+          <div class="feature-box">
+            <h3>01 · HIDDEN MATH</h3>
+            <p>Hover or tap bars, nodes, and map districts to check the real numbers behind the ink.</p>
+          </div>
+          <div class="feature-box">
+            <h3>02 · AUDIT TOOLS</h3>
+            <p>Toggle 0-baselines, expand cropped timelines, and verify map color legends.</p>
+          </div>
+          <div class="feature-box">
+            <h3>03 · STAMP &amp; SEND</h3>
+            <p>Flag mismatched claims—or approve accurate proofs—and pick the best medium.</p>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button class="primary-cta" id="btn-start" type="button">START SHIFT</button>
+          <span class="best-record" id="title-best-record">BEST SHIFT: —</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Immediate Editorial Feedback Overlay -->
+    <div class="overlay hidden" id="overlay-feedback">
+      <div class="editorial-sheet">
+        <div class="sheet-kicker">
+          <span id="fb-kicker">AUDIT VERDICT</span>
+          <span id="fb-points">+150 PTS</span>
+        </div>
+        <h2 class="article-headline" id="fb-title">Proof Audited</h2>
+        <div class="feedback-grid">
+          <div class="fb-card" id="fb-verdict-card">
+            <div class="fb-label" id="fb-verdict-label">ALIGNMENT CHECK</div>
+            <p class="fb-body" id="fb-verdict-body"></p>
+          </div>
+          <div class="fb-card" id="fb-medium-card">
+            <div class="fb-label" id="fb-medium-label">MEDIUM EVALUATION</div>
+            <p class="fb-body" id="fb-medium-body"></p>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button class="primary-cta" id="btn-next" type="button">NEXT PROOF →</button>
+          <span class="best-record" id="fb-bonus-note"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-of-Shift Summary Overlay -->
+    <div class="overlay hidden" id="overlay-summary">
+      <div class="editorial-sheet">
+        <div class="sheet-kicker">
+          <span id="sum-kicker">EDITION SENT TO PRESS</span>
+          <span id="sum-rank">CHIEF AUDITOR</span>
+        </div>
+        <h2 class="hero-title" id="sum-title">Shift Complete</h2>
+        <div class="summary-stats">
+          <div class="summary-tile">
+            <div class="big" id="sum-score">0</div>
+            <div class="lbl">FINAL SCORE</div>
+          </div>
+          <div class="summary-tile">
+            <div class="big" id="sum-accuracy">0%</div>
+            <div class="lbl">ACCURACY</div>
+          </div>
+          <div class="summary-tile">
+            <div class="big" id="sum-cleared">0 / 5</div>
+            <div class="lbl">PROOFS CLEARED</div>
+          </div>
+        </div>
+        <div class="ledger-list" id="sum-ledger"></div>
+        <div class="cta-row">
+          <button class="primary-cta" id="btn-replay" type="button">PLAY AGAIN</button>
+          <span class="best-record" id="sum-best-record"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

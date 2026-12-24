@@ -1,0 +1,1120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Theme Shift Radar — Story-Analytics Arc Mapper</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0c1322;
+      --panel-bg: rgba(15, 23, 42, 0.86);
+      --panel-border: rgba(245, 158, 11, 0.28);
+      --amber: #f59e0b;
+      --amber-light: #fde68a;
+      --coral: #fb7185;
+      --cyan: #38bdf8;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-dim: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #radar-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* ---------- TITLE OVERLAY ---------- */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at center, rgba(12, 19, 34, 0.48) 0%, rgba(7, 11, 22, 0.82) 100%);
+    }
+
+    .title-card {
+      width: min(580px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(254, 243, 199, 0.14);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-emblem {
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 10px;
+      display: block;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.35));
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(28px, 4.2vw, 42px);
+      font-weight: 700;
+      line-height: 1.1;
+      color: #fef3c7;
+      text-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+      margin-bottom: 8px;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin: 0 auto 16px;
+      max-width: 480px;
+    }
+
+    .case-selector {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .case-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: border-color 0.18s, background 0.18s, transform 0.12s;
+    }
+
+    .case-pill:hover {
+      border-color: rgba(245, 158, 11, 0.6);
+      background: rgba(30, 41, 59, 0.9);
+    }
+
+    .case-pill.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    .case-pill-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+
+    .case-pill-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .case-meta, .case-done {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      margin-top: 2px;
+      color: var(--cyan);
+    }
+
+    .case-done {
+      color: var(--amber-light);
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 1px solid #fcd34d;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #0c1322;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.32);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 41, 59, 1);
+    }
+
+    /* ---------- HUD TOP BAR ---------- */
+    #hud-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               10px max(16px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, rgba(10, 16, 30, 0.94) 0%, rgba(10, 16, 30, 0.72) 100%);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.22);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-icon {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .hud-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hud-game-name {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    #hud-case-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fef3c7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .act-progress {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .act-step {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.75);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .act-step.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fef3c7;
+      font-weight: 700;
+    }
+
+    .act-step.done {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+
+    #btn-mute {
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    #btn-mute:hover {
+      border-color: var(--amber);
+    }
+
+    /* ---------- MAIN TWO-COLUMN WORKSPACE ---------- */
+    #workspace {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: minmax(280px, 1.02fr) minmax(320px, 0.98fr);
+      gap: 16px;
+      padding: 68px max(18px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    }
+
+    #radar-stage {
+      position: relative;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 0;
+    }
+
+    #node-inspector {
+      pointer-events: auto;
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      max-width: 420px;
+      background: rgba(12, 19, 34, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 9px 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .insp-head {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 3px;
+      text-transform: uppercase;
+    }
+
+    .insp-quote {
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-main);
+    }
+
+    #radar-telemetry {
+      pointer-events: auto;
+      align-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(12, 19, 34, 0.86);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      backdrop-filter: blur(4px);
+    }
+
+    .tele-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tele-sep {
+      color: rgba(148, 163, 184, 0.4);
+    }
+
+    /* ---------- RIGHT EDITORIAL DECK ---------- */
+    #editorial-deck {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      overflow-y: auto;
+    }
+
+    .deck-top {
+      margin-bottom: 10px;
+    }
+
+    #deck-act-badge {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    #deck-chapter-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(19px, 2.2vw, 24px);
+      font-weight: 700;
+      color: #fef3c7;
+      line-height: 1.18;
+      margin-bottom: 4px;
+    }
+
+    #deck-context {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    #deck-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--cyan);
+    }
+
+    #cards-container {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin: 10px 0 12px;
+      flex: 1 1 auto;
+    }
+
+    .excerpt-card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      width: 100%;
+      min-height: 52px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.72);
+      color: var(--text-main);
+      text-align: left;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      line-height: 1.38;
+      cursor: grab;
+      touch-action: none;
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+    }
+
+    .excerpt-card:hover:not(:disabled) {
+      border-color: var(--amber);
+      background: rgba(38, 52, 74, 0.92);
+      transform: translateX(-2px);
+    }
+
+    .excerpt-card:active:not(:disabled) {
+      cursor: grabbing;
+    }
+
+    .excerpt-card.theme-card {
+      cursor: pointer;
+      touch-action: auto;
+    }
+
+    .excerpt-card.is-correct {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.16);
+      cursor: default;
+    }
+
+    .excerpt-card.is-wrong {
+      border-color: rgba(251, 113, 133, 0.45);
+      background: rgba(251, 113, 133, 0.08);
+      color: var(--text-dim);
+      cursor: default;
+    }
+
+    .excerpt-card.is-dimmed {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .card-num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: var(--amber-light);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .card-text {
+      flex: 1 1 auto;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .card-status {
+      flex-shrink: 0;
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 3px 6px;
+      border-radius: 4px;
+      align-self: center;
+    }
+
+    .card-status.ok {
+      background: rgba(16, 185, 129, 0.25);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+    }
+
+    .card-status.bad {
+      background: rgba(251, 113, 133, 0.18);
+      color: #fda4af;
+      border: 1px solid rgba(251, 113, 133, 0.4);
+    }
+
+    /* Feedback Box */
+    .feedback-box {
+      border-radius: 10px;
+      padding: 11px 13px;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      background: rgba(12, 19, 34, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .feedback-box.kind-correct {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.35);
+    }
+
+    .feedback-box.kind-wrong {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(136, 19, 55, 0.26);
+    }
+
+    #feedback-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber-light);
+    }
+
+    .feedback-box.kind-correct #feedback-tag {
+      color: #6ee7b7;
+    }
+
+    .feedback-box.kind-wrong #feedback-tag {
+      color: #fda4af;
+    }
+
+    #feedback-body {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--text-main);
+    }
+
+    #btn-next-step {
+      align-self: flex-end;
+      margin-top: 4px;
+      min-height: 40px;
+      padding: 8px 18px;
+      font-size: 12px;
+    }
+
+    /* Drag Ghost */
+    .drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 50;
+      width: 240px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1.5px solid var(--amber);
+      color: #fef3c7;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12.5px;
+      line-height: 1.3;
+      pointer-events: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .drag-ghost.over-target {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+    }
+
+    /* ---------- REPORT CARD MODAL ---------- */
+    #report-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+               max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: rgba(6, 10, 20, 0.84);
+      backdrop-filter: blur(8px);
+    }
+
+    .report-card {
+      width: min(820px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(18, 28, 48, 0.98) 0%, rgba(11, 18, 33, 0.98) 100%);
+      border: 1.5px solid rgba(245, 158, 11, 0.55);
+      border-radius: 16px;
+      padding: 20px 24px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+    }
+
+    .report-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .report-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .report-seal {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+
+    .report-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .report-header h2 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(20px, 2.6vw, 26px);
+      color: #fef3c7;
+      line-height: 1.15;
+    }
+
+    #report-case-name {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .report-metrics {
+      display: flex;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .report-metric {
+      text-align: right;
+    }
+
+    .report-metric .m-lbl {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .report-metric .m-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--amber-light);
+    }
+
+    .report-body {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 16px;
+    }
+
+    .report-radar-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(10, 16, 30, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    #report-mini-canvas {
+      width: 176px;
+      height: 176px;
+      display: block;
+    }
+
+    .report-rank-pill {
+      margin-top: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #0c1322;
+      background: linear-gradient(135deg, #fde68a, #f59e0b);
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-align: center;
+    }
+
+    .report-theme-box {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+    }
+
+    .report-theme-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    #report-theme-statement {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #fef3c7;
+    }
+
+    #report-quotes {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .report-act-row {
+      border-left: 3px solid var(--amber);
+      padding: 5px 10px;
+      background: rgba(15, 23, 42, 0.7);
+      border-radius: 0 8px 8px 0;
+    }
+
+    .report-act-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .report-act-quote {
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .report-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ---------- RESPONSIVE: EDITOR PANE (~820px) & MOBILE LANDSCAPE (844x390) ---------- */
+    @media (max-width: 920px) {
+      .act-progress {
+        display: none;
+      }
+      #workspace {
+        grid-template-columns: minmax(230px, 0.92fr) minmax(300px, 1.08fr);
+        gap: 10px;
+        padding: 58px 12px 12px 12px;
+      }
+      #editorial-deck {
+        padding: 12px 14px;
+      }
+      .excerpt-card {
+        padding: 9px 11px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-bar {
+        padding: 5px 12px;
+      }
+      .hud-icon {
+        width: 24px;
+        height: 24px;
+      }
+      #hud-case-title {
+        font-size: 13px;
+      }
+      .stat-val {
+        font-size: 12px;
+      }
+      #btn-mute {
+        min-height: 34px;
+        padding: 4px 9px;
+        font-size: 10px;
+      }
+      #workspace {
+        padding: 46px 10px 8px 10px;
+        gap: 10px;
+      }
+      #editorial-deck {
+        padding: 9px 12px;
+      }
+      .deck-top {
+        margin-bottom: 6px;
+      }
+      #deck-chapter-title {
+        font-size: 17px;
+      }
+      #deck-context {
+        font-size: 12.5px;
+        line-height: 1.3;
+      }
+      #deck-hint {
+        display: none;
+      }
+      #cards-container {
+        gap: 6px;
+        margin: 6px 0 8px;
+      }
+      .excerpt-card {
+        min-height: 44px;
+        padding: 7px 10px;
+        font-size: 13px;
+        line-height: 1.28;
+      }
+      .feedback-box {
+        padding: 7px 10px;
+        gap: 3px;
+      }
+      #feedback-body {
+        font-size: 12px;
+        line-height: 1.3;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-emblem {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 4px;
+      }
+      .title-desc {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .case-selector {
+        margin-bottom: 12px;
+      }
+      .report-body {
+        grid-template-columns: 155px minmax(0, 1fr);
+        gap: 12px;
+      }
+      #report-mini-canvas {
+        width: 136px;
+        height: 136px;
+      }
+    }
+
+    @media (max-width: 640px) and (orientation: portrait) {
+      #workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 38% 62%;
+        padding: 58px 10px 10px 10px;
+      }
+      .case-selector {
+        grid-template-columns: 1fr;
+      }
+      .report-body {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="radar-canvas" aria-label="Theme Evolution Coordinate Radar Plotter"></canvas>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <img class="title-emblem" src="assets/sprites/compass_badge.png" alt="Theme Shift Radar Emblem">
+      <div class="title-kicker">Story-Analytics · Narrative Arc Mapper</div>
+      <h1>Theme Shift Radar</h1>
+      <p class="title-desc">
+        Act as a literary story-editor. Pin each chapter’s true turning-point excerpt onto the three-act radar, trace how the protagonist’s belief transforms, and unlock your Theme Transformation Report Card.
+      </p>
+      <div id="title-case-list" class="case-selector"></div>
+      <button id="btn-start" type="button" class="btn-primary">Start Mapping →</button>
+    </div>
+  </div>
+
+  <!-- Top Editorial HUD -->
+  <header id="hud-bar" class="hidden">
+    <div class="hud-brand">
+      <img class="hud-icon" src="assets/sprites/compass_badge.png" alt="">
+      <div class="hud-title-wrap">
+        <span class="hud-game-name">Theme Shift Radar</span>
+        <span id="hud-case-title">The Solo Trophy · Maya Lin</span>
+      </div>
+    </div>
+
+    <nav class="act-progress" aria-label="Narrative Arc Progress">
+      <span class="act-step active" data-stage="1">Act I · Tested</span>
+      <span class="act-step" data-stage="2">Act II · Fractured</span>
+      <span class="act-step" data-stage="3">Act III · Transformed</span>
+      <span class="act-step" data-stage="4">Theme Synthesis</span>
+    </nav>
+
+    <div class="hud-stats">
+      <div class="stat-pill">
+        <span class="stat-label">Insight</span>
+        <span id="hud-accuracy" class="stat-val">100%</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Score</span>
+        <span id="hud-score" class="stat-val">0</span>
+      </div>
+      <button id="btn-mute" type="button" aria-label="Toggle Audio">🔊 Audio</button>
+    </div>
+  </header>
+
+  <!-- Main Two-Column Story-Analytics Workspace -->
+  <main id="workspace" class="hidden">
+    <section id="radar-stage" aria-label="Coordinate Radar Stage">
+      <div id="node-inspector" class="hidden"></div>
+      <div id="radar-telemetry"></div>
+    </section>
+
+    <section id="editorial-deck" aria-label="Editorial Excerpt Deck">
+      <div class="deck-top">
+        <span id="deck-act-badge">ACT I · BELIEF TESTED</span>
+        <h2 id="deck-chapter-title">Chapter 1: The Qualifier</h2>
+        <p id="deck-context"></p>
+        <p id="deck-hint"></p>
+      </div>
+
+      <div id="cards-container"></div>
+
+      <div id="feedback-box" class="feedback-box kind-neutral">
+        <div id="feedback-tag">Editorial Brief</div>
+        <div id="feedback-body"></div>
+        <button id="btn-next-step" type="button" class="btn-primary hidden">Next Chapter →</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Theme Transformation Report Card Modal -->
+  <div id="report-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="report-card">
+      <div class="report-header">
+        <div class="report-header-left">
+          <img class="report-seal" src="assets/sprites/compass_badge.png" alt="">
+          <div>
+            <div class="report-kicker">Arc Mastered · Editorial Dossier</div>
+            <h2 id="report-title">Theme Transformation Report Card</h2>
+            <div id="report-case-name"></div>
+          </div>
+        </div>
+        <div class="report-metrics">
+          <div class="report-metric">
+            <span class="m-lbl">Insight</span>
+            <span id="report-accuracy" class="m-val">100%</span>
+          </div>
+          <div class="report-metric">
+            <span class="m-lbl">Score</span>
+            <span id="report-score" class="m-val">1150</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="report-body">
+        <div class="report-radar-box">
+          <canvas id="report-mini-canvas"></canvas>
+          <div id="report-rank" class="report-rank-pill">Master Story-Editor</div>
+        </div>
+
+        <div class="report-details">
+          <div class="report-theme-box">
+            <div class="report-theme-label">Mastered Nuanced Theme Statement</div>
+            <div id="report-theme-statement"></div>
+          </div>
+          <div id="report-quotes"></div>
+        </div>
+      </div>
+
+      <div class="report-actions">
+        <button id="btn-report-replay" type="button" class="btn-secondary">Replay Case</button>
+        <button id="btn-report-next" type="button" class="btn-primary">Next Case →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

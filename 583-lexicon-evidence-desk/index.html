@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Lexicon Evidence Desk</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-ink: #0c131d;
+      --paper: #f6efe0;
+      --paper-edge: #d8c8a8;
+      --ink: #1e2430;
+      --ink-muted: #525b6c;
+      --brass: #d4a64a;
+      --brass-bright: #f4cf7a;
+      --law: #60a5fa;
+      --science: #34d399;
+      --arts: #f472b6;
+      --economics: #fbbf24;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-ink);
+      color: #f4f1ea;
+      font-family: 'Spectral', Georgia, serif;
+      touch-action: none;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      touch-action: none;
+    }
+    #desk-bg-canvas { z-index: 0; }
+    #desk-fx-canvas { z-index: 25; pointer-events: none; }
+
+    /* Main interactive studio workspace */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #ui-layer.hidden-play {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top HUD strip */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      background: rgba(11, 18, 28, 0.86);
+      border: 1px solid rgba(212, 166, 74, 0.42);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      flex-shrink: 0;
+      padding-right: 78px; /* clear top-right brass lamp */
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .hud-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #a8b4c8;
+    }
+
+    .hud-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+
+    .hud-value.streak-hot {
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+    }
+
+    .hud-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(212, 166, 74, 0.45);
+      background: rgba(24, 34, 48, 0.92);
+      color: #e8e2d5;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--brass-bright);
+      background: rgba(38, 52, 72, 0.95);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.active {
+      background: rgba(212, 166, 74, 0.24);
+      border-color: var(--brass-bright);
+      color: #fef3c7;
+      box-shadow: 0 0 12px rgba(244, 207, 122, 0.35);
+    }
+
+    .tool-icon {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* Discipline Tabs Rail */
+    .discipline-rail {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex-shrink: 0;
+      pointer-events: auto;
+      padding-right: 54px;
+    }
+
+    .disc-tab {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      border-radius: 8px 8px 4px 4px;
+      background: rgba(14, 22, 34, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-top: 3px solid var(--tab-color);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: box-shadow 0.25s ease, transform 0.2s ease, background 0.25s ease;
+    }
+
+    .disc-tab.active-domain {
+      background: var(--tab-tint);
+      box-shadow: 0 0 18px var(--tab-glow);
+      transform: translateY(-1px);
+    }
+
+    .disc-tab-name {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--tab-color);
+    }
+
+    .disc-tab-count {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Desk Workspace Grid */
+    .desk-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+      pointer-events: none;
+    }
+
+    /* Central Archival Briefing Dossier */
+    .dossier-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(165deg, #faf4e6 0%, #efe4cc 100%);
+      color: var(--ink);
+      border: 2px solid #b59e72;
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+      pointer-events: auto;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .dossier-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px solid rgba(30, 36, 48, 0.18);
+      padding-bottom: 8px;
+    }
+
+    .dossier-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .case-stamp {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #f8fafc;
+      letter-spacing: 0.05em;
+    }
+
+    .subdomain-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1.5px solid currentColor;
+      text-transform: uppercase;
+    }
+
+    .dossier-word-banner {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .target-word-heading {
+      font-family: 'Spectral', serif;
+      font-size: clamp(24px, 2.8vw, 34px);
+      font-weight: 700;
+      margin: 0;
+      color: #111827;
+      letter-spacing: 0.01em;
+    }
+
+    .source-citation {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-align: right;
+    }
+
+    .excerpt-box {
+      margin: 10px 0 8px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.62);
+      border-left: 4px solid var(--active-disc-color, #3b82f6);
+      border-radius: 0 6px 6px 0;
+      font-size: clamp(16px, 1.7vw, 20px);
+      line-height: 1.55;
+      color: #18202c;
+    }
+
+    .target-token {
+      display: inline-block;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #1e293b;
+      color: #fef3c7;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+    }
+
+    .clue-token {
+      display: inline;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border-bottom: 2px dashed rgba(146, 64, 14, 0.45);
+      cursor: pointer;
+      transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+
+    .lamp-lit .clue-token {
+      background: rgba(251, 191, 36, 0.28);
+      border-bottom: 2px solid #b45309;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+    }
+
+    .clue-token:hover,
+    .clue-token.inspected {
+      background: rgba(251, 191, 36, 0.52);
+      color: #0f172a;
+    }
+
+    .clue-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.08);
+      color: #273244;
+      border: 1px solid rgba(30, 41, 59, 0.14);
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+    }
+
+    .word-matrix-strip {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .matrix-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.07);
+      border: 1px solid rgba(30, 41, 59, 0.16);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #334155;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .matrix-chip.active-word {
+      background: rgba(30, 41, 59, 0.14);
+      border-color: #1e293b;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .matrix-chip.linked {
+      background: rgba(254, 243, 199, 0.82);
+      border-color: #d97706;
+      color: #78350f;
+      font-weight: 700;
+    }
+
+    .matrix-dots {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .matrix-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(30, 41, 59, 0.18);
+      border: 1px solid rgba(30, 41, 59, 0.25);
+    }
+
+    /* Pin drop zone + feedback */
+    .pin-drop-zone {
+      position: relative;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 2px dashed rgba(30, 41, 59, 0.32);
+      background: rgba(255, 255, 255, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease;
+    }
+
+    .pin-drop-zone.drag-over {
+      border-color: #d97706;
+      background: rgba(254, 243, 199, 0.85);
+      transform: scale(1.01);
+    }
+
+    .pin-drop-zone.solved-ok {
+      border-style: solid;
+      border-color: #059669;
+      background: rgba(209, 250, 229, 0.88);
+    }
+
+    .pin-drop-zone.feedback-err {
+      border-style: solid;
+      border-color: #dc2626;
+      background: rgba(254, 226, 226, 0.9);
+    }
+
+    .pin-anchor-dot {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pin-anchor-dot img {
+      width: 22px;
+      height: 22px;
+      object-fit: contain;
+    }
+
+    .pin-status-text {
+      flex: 1;
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: #1e293b;
+      font-weight: 700;
+    }
+
+    .next-case-btn {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: 1px solid #047857;
+      background: #059669;
+      color: #ffffff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.35);
+    }
+
+    .next-case-btn:hover {
+      background: #047857;
+    }
+
+    /* Hidden microprint footnote inspected by Magnifying Glass */
+    .footnote-strip {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-top: 1px dashed rgba(30, 36, 48, 0.28);
+      background: rgba(20, 28, 40, 0.06);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .footnote-strip:hover {
+      background: rgba(212, 166, 74, 0.16);
+    }
+
+    .footnote-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #334155;
+      color: #fef3c7;
+      flex-shrink: 0;
+    }
+
+    .footnote-text {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.35;
+      transition: filter 0.22s ease, opacity 0.22s ease;
+    }
+
+    .footnote-strip:not(.revealed) .footnote-text {
+      filter: blur(3.5px);
+      opacity: 0.65;
+    }
+
+    .footnote-strip.revealed {
+      background: rgba(254, 243, 199, 0.78);
+      border: 1px solid rgba(217, 119, 6, 0.45);
+    }
+
+    .footnote-strip.revealed .footnote-text {
+      filter: none;
+      opacity: 1;
+      color: #1e293b;
+      font-weight: 700;
+    }
+
+    /* Right column: 4 Definition Index Cards */
+    .cards-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+      min-height: 0;
+      justify-content: center;
+    }
+
+    .cards-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+
+    .cards-heading {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e2d5b7;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    .speed-meter {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #fbbf24;
+    }
+
+    .speed-bar-track {
+      width: 68px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .speed-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: width 0.1s linear;
+    }
+
+    .cards-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      justify-content: space-between;
+    }
+
+    .def-card {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: rgba(16, 25, 39, 0.92);
+      border: 1.5px solid rgba(212, 166, 74, 0.38);
+      color: #f3efe6;
+      text-align: left;
+      cursor: grab;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+      transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .def-card:hover:not(:disabled) {
+      transform: translateX(-3px);
+      border-color: var(--brass-bright);
+      background: rgba(26, 38, 58, 0.96);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), 0 0 14px rgba(244, 207, 122, 0.22);
+    }
+
+    .def-card:active:not(:disabled) {
+      cursor: grabbing;
+      transform: scale(0.985);
+    }
+
+    .def-card.wrong-eliminated {
+      opacity: 0.48;
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(45, 18, 22, 0.78);
+      cursor: not-allowed;
+    }
+
+    .def-card.correct-pinned {
+      border-color: #34d399;
+      background: rgba(12, 52, 42, 0.92);
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+    }
+
+    .def-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .def-card-title {
+      font-family: 'Spectral', serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+
+    .def-key-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(212, 166, 74, 0.18);
+      color: #f4cf7a;
+      border: 1px solid rgba(212, 166, 74, 0.35);
+      flex-shrink: 0;
+    }
+
+    .def-card-body {
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: #d6dde8;
+    }
+
+    .trap-stamp {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(220, 38, 38, 0.85);
+      color: #fff;
+      letter-spacing: 0.04em;
+    }
+
+    /* Evidence Link Toast */
+    .evidence-banner {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-18px);
+      z-index: 35;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(16, 28, 44, 0.96), rgba(30, 41, 59, 0.96));
+      border: 2px solid #fbbf24;
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.55), 0 10px 26px rgba(0, 0, 0, 0.6);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fef08a;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .evidence-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Title & Summary Overlays */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(7, 12, 20, 0.56);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .studio-panel {
+      width: min(640px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(170deg, rgba(15, 23, 36, 0.96), rgba(10, 16, 26, 0.97));
+      border: 2px solid rgba(212, 166, 74, 0.65);
+      border-radius: 14px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 34px rgba(212, 166, 74, 0.16);
+      text-align: center;
+    }
+
+    .studio-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #f4cf7a;
+      margin-bottom: 6px;
+    }
+
+    .studio-title {
+      font-family: 'Spectral', serif;
+      font-size: clamp(30px, 4.5vw, 44px);
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: #faf4e6;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .studio-subtitle {
+      font-size: 15.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin: 0 auto 16px;
+      max-width: 520px;
+    }
+
+    .briefing-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .briefing-chip {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(212, 166, 74, 0.32);
+      background: rgba(24, 34, 50, 0.85);
+      color: #e2e8f0;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+
+    .briefing-chip.selected {
+      border-color: #fbbf24;
+      background: rgba(212, 166, 74, 0.22);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+    }
+
+    .briefing-chip-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fef3c7;
+      margin-bottom: 3px;
+    }
+
+    .briefing-chip-words {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.25;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 30px;
+      border-radius: 10px;
+      border: 1.5px solid #fde68a;
+      background: linear-gradient(180deg, #d99b32 0%, #b47318 100%);
+      color: #111827;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(217, 155, 50, 0.4);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(212, 166, 74, 0.45);
+      background: rgba(26, 36, 54, 0.9);
+      color: #f8fafc;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .disc-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .summary-stat {
+      padding: 10px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(212, 166, 74, 0.25);
+    }
+
+    .summary-stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    .summary-stat-lbl {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .summary-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    /* Compact / Mobile Landscape (e.g. 844x390) & Editor Pane (~820px) */
+    @media (max-height: 520px), (max-width: 900px) {
+      #ui-layer { padding: 5px 8px; gap: 4px; }
+      .hud-bar { padding: 3px 10px; padding-right: 64px; }
+      .hud-label { font-size: 9px; }
+      .hud-value { font-size: 13px; }
+      .tool-btn { min-height: 28px; padding: 3px 8px; font-size: 11px; }
+      .discipline-rail { gap: 6px; padding-right: 74px; }
+      .disc-tab { padding: 3px 8px; }
+      .disc-tab-name { font-size: 11px; }
+      .desk-workspace { gap: 8px; }
+      .dossier-card { padding: 6px 10px; }
+      .dossier-header { padding-bottom: 4px; }
+      .dossier-word-banner { margin-top: 3px; }
+      .target-word-heading { font-size: 18px; }
+      .excerpt-box { margin: 4px 0; padding: 5px 8px; font-size: 13px; line-height: 1.32; }
+      .clue-readout { font-size: 10px; padding: 3px 7px; min-height: 22px; }
+      .pin-drop-zone { margin-top: 4px; padding: 4px 8px; }
+      .pin-status-text { font-size: 11px; }
+      .footnote-strip { margin-top: 4px; padding: 3px 7px; }
+      .footnote-text { font-size: 9.5px; line-height: 1.2; }
+      .cards-grid { gap: 4px; }
+      .def-card { padding: 4px 9px; }
+      .def-card-title { font-size: 13px; }
+      .def-card-body { font-size: 11px; line-height: 1.2; }
+      .studio-panel { padding: 14px 18px; }
+      .studio-title { font-size: 26px; }
+      .studio-subtitle { font-size: 13px; margin-bottom: 10px; }
+      .briefing-selector { margin-bottom: 10px; }
+    }
+
+    @media (max-height: 460px) {
+      .word-matrix-strip { display: none; }
+      .source-citation { display: none; }
+      .clue-readout { display: none; }
+    }
+
+    @media (max-width: 660px) {
+      .desk-workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        overflow-y: auto;
+      }
+      .briefing-selector {
+        grid-template-columns: 1fr;
+      }
+      .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="desk-bg-canvas"></canvas>
+
+  <div id="ui-layer" class="hidden-play">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Streak</span>
+          <span id="hud-streak" class="hud-value">x1</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Case</span>
+          <span id="hud-progress" class="hud-value">1 / 8</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Links</span>
+          <span id="hud-links" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-tools">
+        <button id="btn-lamp" class="tool-btn active" type="button" title="Toggle Desk Lamp (L)">
+          <img class="tool-icon" src="assets/sprites/desk_lamp.png" alt="">
+          <span>Lamp</span>
+        </button>
+        <button id="btn-lens" class="tool-btn" type="button" title="Toggle Magnifying Glass (M)">
+          <img class="tool-icon" src="assets/sprites/magnifying_glass.png" alt="">
+          <span>Lens</span>
+        </button>
+        <button id="btn-mute" class="tool-btn" type="button" title="Toggle Audio (U)">
+          <span id="mute-label">Audio On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Color-coded Discipline Tabs -->
+    <nav class="discipline-rail" aria-label="Discipline Tabs">
+      <div class="disc-tab" data-disc="law" style="--tab-color: var(--law); --tab-glow: rgba(96,165,250,0.45); --tab-tint: rgba(37,99,235,0.22);">
+        <span class="disc-tab-name">Law</span>
+        <span class="disc-tab-count" id="count-law">0</span>
+      </div>
+      <div class="disc-tab" data-disc="science" style="--tab-color: var(--science); --tab-glow: rgba(52,211,153,0.45); --tab-tint: rgba(16,185,129,0.22);">
+        <span class="disc-tab-name">Science</span>
+        <span class="disc-tab-count" id="count-science">0</span>
+      </div>
+      <div class="disc-tab" data-disc="arts" style="--tab-color: var(--arts); --tab-glow: rgba(244,114,182,0.45); --tab-tint: rgba(236,72,153,0.22);">
+        <span class="disc-tab-name">Arts</span>
+        <span class="disc-tab-count" id="count-arts">0</span>
+      </div>
+      <div class="disc-tab" data-disc="economics" style="--tab-color: var(--economics); --tab-glow: rgba(251,191,36,0.45); --tab-tint: rgba(245,158,11,0.22);">
+        <span class="disc-tab-name">Economics</span>
+        <span class="disc-tab-count" id="count-economics">0</span>
+      </div>
+    </nav>
+
+    <!-- Main Desk Surface: Dossier + Definition Cards -->
+    <main class="desk-workspace">
+      <section id="dossier-card" class="dossier-card lamp-lit" aria-label="Active Research Dossier">
+        <div>
+          <div class="dossier-header">
+            <div class="dossier-meta">
+              <span id="case-code" class="case-stamp">CASE 01-A</span>
+              <span id="subdomain-badge" class="subdomain-badge">International Law</span>
+            </div>
+            <span id="source-citation" class="source-citation">Maritime Arbitration Docket</span>
+          </div>
+
+          <div class="dossier-word-banner">
+            <h2 id="target-word" class="target-word-heading">sanction</h2>
+          </div>
+
+          <div id="excerpt-box" class="excerpt-box"></div>
+
+          <div id="clue-readout" class="clue-readout">
+            Inspect highlighted syntax clues or aim the Desk Lamp to reveal domain context.
+          </div>
+
+          <div id="word-matrix-strip" class="word-matrix-strip" aria-label="Briefing Word Matrix"></div>
+        </div>
+
+        <div>
+          <div id="pin-drop-zone" class="pin-drop-zone">
+            <div id="pin-anchor" class="pin-anchor-dot">
+              <img src="assets/sprites/pushpin_brass.png" alt="Pin anchor">
+            </div>
+            <div id="pin-status-text" class="pin-status-text">
+              Click or drag the exact technical definition card here to pin it.
+            </div>
+            <button id="btn-next-case" class="next-case-btn" type="button" style="display:none;">
+              Next Case →
+            </button>
+          </div>
+
+          <div id="footnote-strip" class="footnote-strip" role="button" tabindex="0" title="Inspect archival footnote with Magnifying Glass">
+            <span class="footnote-tag">FOOTNOTE</span>
+            <span id="footnote-text" class="footnote-text">Archival note...</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="cards-column" aria-label="Definition Cards">
+        <div class="cards-header">
+          <span class="cards-heading">Pin Exact Domain Sense (1–4)</span>
+          <div class="speed-meter">
+            <span>SPEED</span>
+            <div class="speed-bar-track">
+              <div id="speed-bar-fill" class="speed-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div id="cards-grid" class="cards-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="evidence-banner" class="evidence-banner" role="status"></div>
+
+  <canvas id="desk-fx-canvas"></canvas>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="studio-panel">
+      <div class="studio-eyebrow">Cross-Disciplinary Lexicography Hub</div>
+      <h1 class="studio-title">Lexicon Evidence Desk</h1>
+      <p class="studio-subtitle">
+        Read domain excerpts, inspect surrounding clue syntax with your Desk Lamp and Magnifying Glass,
+        and pin the exact technical sense—linking words across Law, Science, Arts, and Economics.
+      </p>
+
+      <div id="briefing-selector" class="briefing-selector"></div>
+
+      <button id="btn-start" class="primary-cta" type="button">
+        Open Briefing Dossier
+      </button>
+
+      <div class="title-pills">
+        <span class="disc-pill" style="color: var(--law);">LAW</span>
+        <span class="disc-pill" style="color: var(--science);">SCIENCE</span>
+        <span class="disc-pill" style="color: var(--arts);">ARTS</span>
+        <span class="disc-pill" style="color: var(--economics);">ECONOMICS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Briefing Summary Overlay -->
+  <div id="summary-overlay" class="modal-overlay hidden">
+    <div class="studio-panel">
+      <div class="studio-eyebrow">Briefing Complete</div>
+      <h2 id="summary-title" class="studio-title">Dossier Archived</h2>
+      <p id="summary-subtitle" class="studio-subtitle"></p>
+
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div id="sum-score" class="summary-stat-val">0</div>
+          <div class="summary-stat-lbl">Score</div>
+        </div>
+        <div class="summary-stat">
+          <div id="sum-accuracy" class="summary-stat-val">100%</div>
+          <div class="summary-stat-lbl">First-Try</div>
+        </div>
+        <div class="summary-stat">
+          <div id="sum-streak" class="summary-stat-val">0</div>
+          <div class="summary-stat-lbl">Best Streak</div>
+        </div>
+        <div class="summary-stat">
+          <div id="sum-links" class="summary-stat-val">0</div>
+          <div class="summary-stat-lbl">Evidence Links</div>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button id="btn-next-briefing" class="primary-cta" type="button">Next Briefing →</button>
+        <button id="btn-replay" class="secondary-cta" type="button">Replay Briefing</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
