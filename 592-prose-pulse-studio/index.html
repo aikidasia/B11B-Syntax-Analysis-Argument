@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Prose Pulse Studio</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0D1117;
+      --bg-panel: rgba(15, 20, 29, 0.88);
+      --bg-panel-solid: #111620;
+      --border-subtle: rgba(120, 155, 195, 0.18);
+      --border-bright: rgba(120, 190, 255, 0.42);
+      --text-primary: #EEF4FC;
+      --text-muted: #93A4BC;
+      --cyan: #38E4FF;
+      --violet: #A78BFA;
+      --amber: #FF944D;
+      --coral: #FF6B57;
+      --neon-green: #22FF88;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: 'SpaceMono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 0;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* ---------- TOP HUD BAR ---------- */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: nowrap;
+      min-height: 52px;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-top.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .genre-pill {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .genre-pill.memoir {
+      background: rgba(56, 228, 255, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 228, 255, 0.45);
+    }
+
+    .genre-pill.thriller {
+      background: rgba(167, 139, 250, 0.16);
+      color: #C4B5FD;
+      border: 1px solid rgba(167, 139, 250, 0.5);
+    }
+
+    .scene-title-wrap {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .scene-counter {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .scene-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* Match Meter */
+    .match-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 210px;
+    }
+
+    .match-label-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 82px;
+    }
+
+    .match-caption {
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .match-value {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      line-height: 1.05;
+      color: var(--amber);
+      transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+
+    .match-value.locked {
+      color: var(--neon-green);
+      text-shadow: 0 0 12px rgba(34, 255, 136, 0.65);
+    }
+
+    .match-bar-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      min-width: 90px;
+    }
+
+    .match-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--coral), var(--amber));
+      border-radius: 99px;
+      transition: width 0.22s ease, background 0.25s ease;
+    }
+
+    .match-bar-fill.locked {
+      background: linear-gradient(90deg, #10B981, var(--neon-green));
+      box-shadow: 0 0 12px rgba(34, 255, 136, 0.7);
+    }
+
+    .score-readout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding-right: 6px;
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .score-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    .score-num {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      color: var(--cyan);
+    }
+
+    .hud-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--cyan);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.audition-active {
+      background: rgba(56, 228, 255, 0.2);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(56, 228, 255, 0.35);
+    }
+
+    .hud-btn.muted {
+      color: var(--text-muted);
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    /* ---------- MIDDLE SCOPE LEGEND OVERLAY ---------- */
+    #scope-overlay {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      min-height: 0;
+    }
+
+    #scope-overlay.hidden {
+      opacity: 0;
+    }
+
+    .scope-legend {
+      align-self: flex-start;
+      margin-top: 22px;
+      margin-left: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(11, 15, 22, 0.78);
+      border: 1px solid rgba(120, 155, 195, 0.2);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .swatch-target {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet));
+      box-shadow: 0 0 6px var(--cyan);
+    }
+
+    .swatch-player {
+      width: 18px;
+      height: 0;
+      border-top: 2.5px dashed var(--amber);
+    }
+
+    .swatch-player.locked {
+      border-top: 3px solid var(--neon-green);
+      box-shadow: 0 0 8px var(--neon-green);
+    }
+
+    /* ---------- BOTTOM EDITORIAL CONSOLE ---------- */
+    #console-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    #console-bottom.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #console-bottom.locked {
+      border-color: rgba(34, 255, 136, 0.65);
+      box-shadow: 0 0 28px rgba(34, 255, 136, 0.2), 0 -8px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .console-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .director-note {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .director-tag {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--cyan);
+      background: rgba(56, 228, 255, 0.12);
+      border: 1px solid rgba(56, 228, 255, 0.3);
+      padding: 3px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .director-text {
+      font-size: 13px;
+      color: #DCE7F5;
+      line-height: 1.35;
+    }
+
+    .next-scene-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #10B981, var(--neon-green));
+      color: #051A10;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 18px;
+      min-height: 40px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 0 18px rgba(34, 255, 136, 0.45);
+      animation: pulseLockBtn 1.6s ease-in-out infinite;
+    }
+
+    .next-scene-btn.hidden {
+      display: none;
+    }
+
+    @keyframes pulseLockBtn {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(34, 255, 136, 0.45); }
+      50% { transform: scale(1.03); box-shadow: 0 0 26px rgba(34, 255, 136, 0.8); }
+    }
+
+    /* Interactive Prose Strip */
+    .prose-strip {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(17px, 2.0vw, 22px);
+      line-height: 1.75;
+      color: #F4F7FB;
+      background: rgba(8, 12, 18, 0.72);
+      border: 1px solid rgba(120, 155, 195, 0.18);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      row-gap: 4px;
+    }
+
+    .prose-seg {
+      transition: color 0.15s ease, text-shadow 0.15s ease;
+      padding: 0 2px;
+      border-radius: 4px;
+    }
+
+    .prose-seg.playing {
+      color: #FFFFFF;
+      background: rgba(56, 228, 255, 0.18);
+      text-shadow: 0 0 10px rgba(56, 228, 255, 0.65);
+    }
+
+    .punct-slot {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      min-width: 34px;
+      height: 32px;
+      margin: 0 5px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1.5px dashed rgba(255, 148, 77, 0.7);
+      background: rgba(255, 148, 77, 0.12);
+      color: #FFB37B;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .punct-slot:hover {
+      background: rgba(255, 148, 77, 0.24);
+      border-color: #FFBA7A;
+    }
+
+    .punct-slot:active {
+      transform: scale(0.93);
+    }
+
+    .punct-slot.selected {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+      box-shadow: 0 0 12px rgba(56, 228, 255, 0.45);
+    }
+
+    .punct-slot.matched-slot {
+      border-style: solid;
+      border-color: rgba(34, 255, 136, 0.55);
+      background: rgba(34, 255, 136, 0.12);
+      color: var(--neon-green);
+    }
+
+    .punct-slot.locked-all {
+      border-style: solid;
+      border-color: var(--neon-green);
+      background: rgba(34, 255, 136, 0.22);
+      color: var(--neon-green);
+      box-shadow: 0 0 10px rgba(34, 255, 136, 0.4);
+    }
+
+    .punct-slot.playing {
+      transform: scale(1.14);
+      box-shadow: 0 0 14px rgba(56, 228, 255, 0.75);
+    }
+
+    .prose-end {
+      color: var(--text-muted);
+      margin-left: 1px;
+    }
+
+    /* Punctuation Tool Rack */
+    .tool-rack-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tool-rack {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-primary);
+      background: rgba(24, 33, 48, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(56, 228, 255, 0.14);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 228, 255, 0.2);
+      color: #FFFFFF;
+      box-shadow: 0 0 10px rgba(56, 228, 255, 0.28);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+      border-style: dashed;
+    }
+
+    .tool-sym {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      color: var(--cyan);
+      min-width: 14px;
+      text-align: center;
+    }
+
+    .tool-btn:disabled .tool-sym {
+      color: var(--text-muted);
+    }
+
+    .tool-key {
+      font-size: 10px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .tool-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: right;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    /* ---------- OVERLAYS (TITLE, UNLOCK/STAGE CLEAR, FINALE) ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(13, 17, 23, 0.55) 0%, rgba(8, 11, 16, 0.84) 100%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .studio-card {
+      width: min(560px, 100%);
+      background: rgba(15, 20, 30, 0.94);
+      border: 1px solid rgba(56, 228, 255, 0.35);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(56, 228, 255, 0.14);
+      text-align: center;
+      backdrop-filter: blur(12px);
+    }
+
+    .studio-kicker {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .studio-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.05;
+      margin: 0 0 10px 0;
+      background: linear-gradient(90deg, #FFFFFF 0%, var(--cyan) 55%, var(--violet) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 0.04em;
+    }
+
+    .studio-sub {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      line-height: 1.45;
+      color: #CBD5E1;
+      margin: 0 0 18px 0;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .how-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #CBD5E1;
+    }
+
+    .how-item strong {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .primary-cta {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #06131A;
+      background: linear-gradient(135deg, var(--cyan), #22FF88);
+      border: none;
+      border-radius: 10px;
+      padding: 13px 30px;
+      min-height: 48px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 0 24px rgba(56, 228, 255, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(34, 255, 136, 0.55);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .unlock-banner {
+      margin: 14px 0 18px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(34, 255, 136, 0.1);
+      border: 1px solid rgba(34, 255, 136, 0.45);
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .unlock-banner.hidden {
+      display: none;
+    }
+
+    .unlock-icon {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 26px;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: rgba(34, 255, 136, 0.18);
+      border: 1px solid var(--neon-green);
+      color: var(--neon-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .unlock-copy-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      color: var(--neon-green);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .unlock-copy-desc {
+      font-size: 12px;
+      color: #DCE7F5;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin: 14px 0 20px 0;
+    }
+
+    .stat-chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 16px;
+      min-width: 118px;
+    }
+
+    .stat-chip-val {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 24px;
+      color: var(--neon-green);
+    }
+
+    .stat-chip-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ---------- RESPONSIVE (EDITOR PANE & MOBILE LANDSCAPE) ---------- */
+    @media (max-width: 900px) {
+      #ui-root {
+        padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      .hud-group {
+        padding: 5px 9px;
+        gap: 7px;
+      }
+      .scene-name {
+        font-size: 14px;
+      }
+      .match-box {
+        min-width: 150px;
+      }
+      .match-value {
+        font-size: 16px;
+      }
+      .hud-btn {
+        font-size: 12px;
+        padding: 6px 9px;
+        min-height: 34px;
+      }
+      #console-bottom {
+        padding: 8px 11px;
+        gap: 6px;
+      }
+      .prose-strip {
+        font-size: 16px;
+        line-height: 1.55;
+        padding: 8px 11px;
+      }
+      .punct-slot {
+        min-width: 32px;
+        height: 30px;
+        font-size: 15px;
+        margin: 0 3px;
+      }
+      .tool-btn {
+        padding: 5px 8px;
+        min-height: 34px;
+        font-size: 11px;
+      }
+      .tool-hint {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-top {
+        min-height: 40px;
+      }
+      .scope-legend {
+        padding: 3px 8px;
+        font-size: 10px;
+      }
+      .director-text {
+        font-size: 12px;
+      }
+      .prose-strip {
+        font-size: 15px;
+        line-height: 1.45;
+        padding: 6px 10px;
+      }
+      .punct-slot {
+        height: 28px;
+        min-width: 30px;
+      }
+      .tool-btn {
+        min-height: 32px;
+        padding: 4px 8px;
+      }
+      .how-grid {
+        display: none;
+      }
+      .studio-card {
+        padding: 16px 20px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .punct-slot {
+        min-width: 44px;
+        min-height: 38px;
+      }
+      .tool-btn, .hud-btn {
+        min-height: 40px;
+      }
+      .tool-key {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root">
+    <!-- TOP STUDIO HUD -->
+    <header id="hud-top" class="hidden">
+      <div class="hud-group interactive">
+        <span id="genre-pill" class="genre-pill memoir">MEMOIR</span>
+        <div class="scene-title-wrap">
+          <span id="scene-counter" class="scene-counter">SCENE 1 / 5</span>
+          <span id="scene-name" class="scene-name">The Porch Swing</span>
+        </div>
+      </div>
+
+      <div class="hud-group match-box interactive">
+        <div class="match-label-col">
+          <span class="match-caption">CURVE MATCH</span>
+          <span id="match-value" class="match-value">42%</span>
+        </div>
+        <div class="match-bar-track">
+          <div id="match-bar-fill" class="match-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group interactive">
+        <div class="score-readout">
+          <span class="score-label">SCORE</span>
+          <span id="score-num" class="score-num">0</span>
+        </div>
+        <button id="btn-audition" class="hud-btn" type="button" title="Hear prose cadence (Space)">▶ Audition</button>
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle sound (M)">AUDIO</button>
+      </div>
+    </header>
+
+    <!-- MIDDLE OSCILLOSCOPE OVERLAY -->
+    <div id="scope-overlay" class="hidden">
+      <div class="scope-legend">
+        <span class="legend-item"><span class="swatch-target"></span>Director's Target</span>
+        <span class="legend-item"><span id="swatch-player" class="swatch-player"></span><span id="legend-player-text">Your Prose (Diverged)</span></span>
+      </div>
+    </div>
+
+    <!-- BOTTOM EDITORIAL CONSOLE -->
+    <section id="console-bottom" class="interactive hidden">
+      <div class="console-header-row">
+        <div class="director-note">
+          <span class="director-tag">Director's Note</span>
+          <span id="director-text" class="director-text"></span>
+        </div>
+        <button id="btn-next-scene" class="next-scene-btn hidden" type="button">Lock Take → Next</button>
+      </div>
+
+      <div id="prose-strip" class="prose-strip" role="group" aria-label="Interactive prose passage"></div>
+
+      <div class="tool-rack-row">
+        <div id="tool-rack" class="tool-rack" role="toolbar" aria-label="Punctuation tools"></div>
+        <div id="tool-hint" class="tool-hint">Click any punctuation slot to cycle, or pick a tool.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="modal-title" class="modal-backdrop">
+    <div class="studio-card">
+      <div class="studio-kicker">Thriller &amp; Memoir Soundstage</div>
+      <h1 class="studio-title">PROSE PULSE STUDIO</h1>
+      <p class="studio-sub">
+        Sculpt sentence cadence as a live oscilloscope waveform. Match the director's pacing curve—from flowing memoir swells to razor-sharp thriller beats.
+      </p>
+      <div class="how-grid">
+        <div class="how-item">
+          <strong>1. Edit Punctuation</strong>
+          Tap slots between clauses to split short beats or weave long waves.
+        </div>
+        <div class="how-item">
+          <strong>2. Read the Wave</strong>
+          Diverged waves pulse dashed amber. Flawless matches snap solid neon green.
+        </div>
+        <div class="how-item">
+          <strong>3. Unlock Tools</strong>
+          Master scenes to unlock em-dashes, semicolons, and ellipses.
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">Enter Soundstage</button>
+    </div>
+  </div>
+
+  <!-- SCENE COMPLETE / TOOL UNLOCK OVERLAY -->
+  <div id="modal-clear" class="modal-backdrop hidden">
+    <div class="studio-card">
+      <div id="clear-kicker" class="studio-kicker">TAKE LOCKED • 100% MATCH</div>
+      <h2 id="clear-title" class="studio-title" style="font-size: 32px;">Scene Mastered</h2>
+      <p id="clear-summary" class="studio-sub"></p>
+
+      <div id="unlock-banner" class="unlock-banner hidden">
+        <div id="unlock-icon" class="unlock-icon">—</div>
+        <div>
+          <div id="unlock-title" class="unlock-copy-title">Tool Unlocked: Em-Dash</div>
+          <div id="unlock-desc" class="unlock-copy-desc"></div>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-chip">
+          <div id="clear-bonus" class="stat-chip-val">+300</div>
+          <div class="stat-chip-lbl">Scene Score</div>
+        </div>
+        <div class="stat-chip">
+          <div id="clear-total" class="stat-chip-val">300</div>
+          <div class="stat-chip-lbl">Total Score</div>
+        </div>
+      </div>
+
+      <button id="btn-continue" class="primary-cta" type="button">Next Scene</button>
+    </div>
+  </div>
+
+  <!-- FINAL WRAP-UP OVERLAY -->
+  <div id="modal-finale" class="modal-backdrop hidden">
+    <div class="studio-card">
+      <div class="studio-kicker">Soundstage Wrap • All 5 Takes Locked</div>
+      <h2 class="studio-title" style="font-size: 36px;">MASTER SOUND EDITOR</h2>
+      <p class="studio-sub">
+        Every memoir swell and thriller spike is locked to the director's curve. The final cut is ready for broadcast.
+      </p>
+      <div class="stat-row">
+        <div class="stat-chip">
+          <div id="finale-score" class="stat-chip-val">0</div>
+          <div class="stat-chip-lbl">Final Score</div>
+        </div>
+        <div class="stat-chip">
+          <div id="finale-best" class="stat-chip-val">0</div>
+          <div class="stat-chip-lbl">Best Score</div>
+        </div>
+      </div>
+      <button id="btn-replay" class="primary-cta" type="button">Mix Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Lexicon Lens Sprint</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d19;
+      --panel-bg: rgba(11, 19, 34, 0.88);
+      --panel-solid: #0c1526;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --text-main: #e2e8f0;
+      --text-dim: #94a3b8;
+      --skim: #38bdf8;
+      --scan: #f59e0b;
+      --close: #34d399;
+      --danger: #fb7185;
+      --accent: #38bdf8;
+      --accent-rgb: 56, 189, 248;
+      --font-hud: 'ChakraPetch', system-ui, sans-serif;
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    body[data-lens="skim"] {
+      --accent: #38bdf8;
+      --accent-rgb: 56, 189, 248;
+    }
+    body[data-lens="scan"] {
+      --accent: #f59e0b;
+      --accent-rgb: 245, 158, 11;
+    }
+    body[data-lens="close"] {
+      --accent: #34d399;
+      --accent-rgb: 52, 211, 153;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-hud);
+      user-select: none;
+    }
+
+    #scanner-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 0;
+    }
+
+    .screen-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+
+    .screen-layer.hidden {
+      display: none !important;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* ================= TITLE SCREEN ================= */
+    #title-screen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .title-card {
+      width: min(760px, 100%);
+      background: linear-gradient(165deg, rgba(11, 20, 36, 0.90), rgba(7, 13, 25, 0.94));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-header-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .title-emblem {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
+      flex-shrink: 0;
+    }
+
+    .title-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--skim);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(26px, 4.2vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      text-shadow: 0 2px 16px rgba(56, 189, 248, 0.35);
+    }
+
+    .title-subtitle {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(14px, 1.7vw, 17px);
+      color: #cbd5e1;
+      max-width: 600px;
+      line-height: 1.4;
+    }
+
+    .lens-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin: 4px 0;
+    }
+
+    .lens-preview-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-top-width: 3px;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    .lens-preview-card.skim { border-top-color: var(--skim); }
+    .lens-preview-card.scan { border-top-color: var(--scan); }
+    .lens-preview-card.close { border-top-color: var(--close); }
+
+    .lens-preview-title {
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .lens-preview-card.skim .lens-preview-title { color: var(--skim); }
+    .lens-preview-card.scan .lens-preview-title { color: var(--scan); }
+    .lens-preview-card.close .lens-preview-title { color: var(--close); }
+
+    .lens-preview-rate {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .lens-preview-desc {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      font-family: var(--font-hud);
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #04101d;
+      background: linear-gradient(135deg, #38bdf8, #34d399);
+      border: none;
+      border-radius: 10px;
+      padding: 13px 34px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.5);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .title-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      flex-wrap: wrap;
+    }
+
+    .title-meta-row strong {
+      color: #f8fafc;
+    }
+
+    /* ================= PLAYING HUD ================= */
+    #play-screen {
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    /* Top Telemetry Strip */
+    .hud-top {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      border-radius: 12px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+
+    .hud-stats-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: #f8fafc;
+    }
+
+    .stat-value.streak-hot {
+      color: #fde047;
+      text-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+    }
+
+    /* Research Progress Bar */
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 140px;
+      max-width: 420px;
+      width: 100%;
+      justify-self: center;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      letter-spacing: 0.06em;
+    }
+
+    .progress-track {
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--skim), var(--close));
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Timer & Mute */
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      min-width: 108px;
+    }
+
+    .timer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .timer-drain-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(var(--accent-rgb), 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+    }
+
+    .timer-drain-tag.drain-high {
+      background: rgba(251, 113, 133, 0.2);
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.55);
+    }
+
+    .timer-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: #f8fafc;
+      min-width: 52px;
+      text-align: right;
+    }
+
+    .timer-value.urgent {
+      color: var(--danger);
+      text-shadow: 0 0 12px rgba(251, 113, 133, 0.7);
+    }
+
+    .timer-bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transition: width 0.08s linear, background-color 0.2s ease;
+    }
+
+    .timer-bar-fill.urgent {
+      background: var(--danger);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.15);
+    }
+
+    /* ================= MAIN WORKSPACE (2-COLUMN ON DESKTOP) ================= */
+    .workspace-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+      gap: 12px;
+    }
+
+    /* Left: Archival Evidence Desk / Passage Viewport */
+    .dossier-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: rgba(9, 16, 30, 0.91);
+      border: 1.5px solid rgba(var(--accent-rgb), 0.48);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 0 36px rgba(var(--accent-rgb), 0.06);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .dossier-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 16px;
+      background: rgba(15, 25, 44, 0.92);
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.28);
+      flex-shrink: 0;
+    }
+
+    .dossier-meta-left {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .dossier-sector {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .dossier-title {
+      font-size: clamp(15px, 1.6vw, 19px);
+      color: #f8fafc;
+      white-space: normal;
+      line-height: 1.2;
+    }
+
+    .lens-status-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(var(--accent-rgb), 0.55);
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .passage-viewport {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 20px;
+      font-family: var(--font-serif);
+      font-size: clamp(15px, 1.5vw, 17px);
+      line-height: 1.62;
+      color: #e2e8f0;
+      position: relative;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(var(--accent-rgb), 0.45) transparent;
+    }
+
+    .passage-section {
+      margin-bottom: 16px;
+    }
+    .passage-section:last-child {
+      margin-bottom: 4px;
+    }
+
+    .passage-heading {
+      font-family: var(--font-hud);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin: 0 0 6px 0;
+      transition: color 0.2s ease, text-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .topic-sentence {
+      margin: 0 0 6px 0;
+      transition: color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease, padding 0.2s ease;
+    }
+
+    .body-prose {
+      margin: 0;
+      transition: filter 0.22s ease, opacity 0.22s ease, color 0.22s ease;
+    }
+
+    .token-scan,
+    .token-qual {
+      transition: all 0.2s ease;
+      border-radius: 3px;
+    }
+
+    /* ===== OPTICAL LENS MODE 1: SKIM (Wide / Gist) ===== */
+    body[data-lens="skim"] .dossier-panel:not([data-reveal="true"]) .passage-heading {
+      color: #7dd3fc;
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
+    body[data-lens="skim"] .dossier-panel:not([data-reveal="true"]) .topic-sentence {
+      color: #f8fafc;
+      background: rgba(56, 189, 248, 0.14);
+      border-left: 3px solid var(--skim);
+      padding: 2px 7px;
+      border-radius: 0 4px 4px 0;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    body[data-lens="skim"] .dossier-panel:not([data-reveal="true"]) .body-prose {
+      filter: blur(3.8px);
+      opacity: 0.28;
+    }
+
+    /* ===== OPTICAL LENS MODE 2: SCAN (Target / Specifics) ===== */
+    body[data-lens="scan"] .dossier-panel:not([data-reveal="true"]) .passage-heading {
+      opacity: 0.42;
+    }
+    body[data-lens="scan"] .dossier-panel:not([data-reveal="true"]) .topic-sentence {
+      opacity: 0.36;
+    }
+    body[data-lens="scan"] .dossier-panel:not([data-reveal="true"]) .body-prose {
+      color: rgba(203, 213, 225, 0.34);
+    }
+    body[data-lens="scan"] .dossier-panel:not([data-reveal="true"]) .token-scan,
+    .dossier-panel[data-reveal="true"][data-optimal="scan"] .token-scan {
+      color: #fef3c7 !important;
+      opacity: 1 !important;
+      background: rgba(245, 158, 11, 0.24);
+      border: 1px solid rgba(245, 158, 11, 0.85);
+      padding: 0 5px;
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.32);
+    }
+
+    /* ===== OPTICAL LENS MODE 3: CLOSE READ (Macro / Nuance) ===== */
+    body[data-lens="close"] .passage-viewport {
+      font-size: clamp(16px, 1.65vw, 18.5px);
+      line-height: 1.7;
+    }
+    body[data-lens="close"] .dossier-panel:not([data-reveal="true"]) .passage-heading {
+      color: #6ee7b7;
+    }
+    body[data-lens="close"] .dossier-panel:not([data-reveal="true"]) .token-qual,
+    .dossier-panel[data-reveal="true"][data-optimal="close"] .token-qual {
+      color: #a7f3d0;
+      background: rgba(52, 211, 153, 0.2);
+      border-bottom: 2px solid var(--close);
+      padding: 0 4px;
+      font-weight: 700;
+    }
+
+    /* Post-answer evidence reveal for SKIM */
+    .dossier-panel[data-reveal="true"][data-optimal="skim"] .topic-sentence {
+      color: #f8fafc;
+      background: rgba(56, 189, 248, 0.18);
+      border-left: 3px solid var(--skim);
+      padding: 2px 7px;
+    }
+
+    /* Right: Prompt + Answers + Debrief */
+    .task-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      gap: 10px;
+    }
+
+    .prompt-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 12px;
+      padding: 13px 16px;
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .prompt-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .prompt-question {
+      margin: 0;
+      font-size: clamp(15px, 1.6vw, 18px);
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+
+    .answers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .answer-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 13px;
+      text-align: left;
+      background: rgba(13, 22, 39, 0.9);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-family: var(--font-serif);
+      font-size: clamp(14px, 1.35vw, 15.5px);
+      line-height: 1.35;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .answer-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.14);
+      transform: translateX(2px);
+    }
+
+    .answer-btn:disabled {
+      cursor: default;
+    }
+
+    .answer-key {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .answer-btn.correct {
+      border-color: var(--close);
+      background: rgba(52, 211, 153, 0.22);
+      color: #ecfdf5;
+    }
+    .answer-btn.correct .answer-key {
+      background: var(--close);
+      color: #04130d;
+      border-color: var(--close);
+    }
+
+    .answer-btn.wrong {
+      border-color: var(--danger);
+      background: rgba(251, 113, 133, 0.2);
+      color: #fff1f2;
+    }
+    .answer-btn.wrong .answer-key {
+      background: var(--danger);
+      color: #1f050a;
+      border-color: var(--danger);
+    }
+
+    /* Feedback / Tactical Debrief Banner */
+    .debrief-card {
+      background: rgba(10, 18, 33, 0.96);
+      border: 1.5px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .debrief-card.hidden {
+      display: none;
+    }
+
+    .debrief-card.status-perfect { border-color: var(--close); }
+    .debrief-card.status-suboptimal { border-color: var(--scan); }
+    .debrief-card.status-error { border-color: var(--danger); }
+
+    .debrief-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .debrief-headline {
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .debrief-card.status-perfect .debrief-headline { color: var(--close); }
+    .debrief-card.status-suboptimal .debrief-headline { color: var(--scan); }
+    .debrief-card.status-error .debrief-headline { color: var(--danger); }
+
+    .debrief-points {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #fde047;
+    }
+
+    .debrief-note {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .btn-next {
+      align-self: flex-end;
+      font-family: var(--font-hud);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #04101d;
+      background: linear-gradient(135deg, #38bdf8, #34d399);
+      border: none;
+      border-radius: 8px;
+      padding: 9px 18px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    /* ================= BOTTOM LENS SELECTOR DOCK ================= */
+    .lens-dock {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lens-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 54px;
+      padding: 8px 14px;
+      background: rgba(11, 19, 34, 0.92);
+      border: 1.5px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      color: var(--text-main);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .lens-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .lens-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .lens-keycap {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .lens-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .lens-name {
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      line-height: 1.1;
+    }
+
+    .lens-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lens-rate-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-dim);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .lens-btn[data-lens="skim"].active {
+      border-color: var(--skim);
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
+    }
+    .lens-btn[data-lens="skim"].active .lens-name,
+    .lens-btn[data-lens="skim"].active .lens-rate-pill { color: var(--skim); }
+    .lens-btn[data-lens="skim"].active .lens-keycap { background: var(--skim); color: #04101d; border-color: var(--skim); }
+
+    .lens-btn[data-lens="scan"].active {
+      border-color: var(--scan);
+      background: rgba(245, 158, 11, 0.18);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.28);
+    }
+    .lens-btn[data-lens="scan"].active .lens-name,
+    .lens-btn[data-lens="scan"].active .lens-rate-pill { color: var(--scan); }
+    .lens-btn[data-lens="scan"].active .lens-keycap { background: var(--scan); color: #1a1002; border-color: var(--scan); }
+
+    .lens-btn[data-lens="close"].active {
+      border-color: var(--close);
+      background: rgba(52, 211, 153, 0.18);
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.28);
+    }
+    .lens-btn[data-lens="close"].active .lens-name,
+    .lens-btn[data-lens="close"].active .lens-rate-pill { color: var(--close); }
+    .lens-btn[data-lens="close"].active .lens-keycap { background: var(--close); color: #03150e; border-color: var(--close); }
+
+    /* ================= SUMMARY / GAMEOVER SCREEN ================= */
+    #summary-screen {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .summary-card {
+      width: min(680px, 100%);
+      background: linear-gradient(165deg, rgba(11, 20, 36, 0.94), rgba(7, 13, 25, 0.96));
+      border: 1.5px solid rgba(52, 211, 153, 0.45);
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      padding-bottom: 12px;
+    }
+
+    .summary-title {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 32px);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .rank-badge {
+      width: 60px;
+      height: 60px;
+      border-radius: 12px;
+      background: rgba(52, 211, 153, 0.18);
+      border: 2px solid var(--close);
+      color: var(--close);
+      font-family: var(--font-mono);
+      font-size: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.3);
+    }
+
+    .summary-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .metric-tile {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      color: #f8fafc;
+    }
+
+    .mastery-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .mastery-pill {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .summary-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* ================= RESPONSIVE / MOBILE ================= */
+    @media (max-width: 860px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(150px, 1.05fr) minmax(180px, 1fr);
+        gap: 8px;
+      }
+      .lens-rate-pill {
+        display: none;
+      }
+      .hud-top {
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      .timer-value {
+        font-size: 17px;
+      }
+    }
+
+    @media (max-height: 460px) and (max-width: 920px) {
+      /* Compact phone landscape (844x390) */
+      .screen-layer {
+        padding: 6px 12px;
+      }
+      .workspace-grid {
+        grid-template-columns: 1.15fr 1fr;
+        grid-template-rows: 1fr;
+        gap: 8px;
+      }
+      .title-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .title-emblem {
+        width: 44px;
+        height: 44px;
+      }
+      .lens-preview-desc {
+        display: none;
+      }
+      .dossier-header {
+        padding: 5px 10px;
+      }
+      .passage-viewport {
+        padding: 10px 12px;
+        font-size: 14px;
+        line-height: 1.48;
+      }
+      .prompt-card {
+        padding: 7px 10px;
+      }
+      .prompt-question {
+        font-size: 14px;
+      }
+      .answers-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        align-content: start;
+      }
+      .answer-btn {
+        min-height: 44px;
+        padding: 6px 8px;
+        font-size: 12.5px;
+      }
+      .lens-btn {
+        min-height: 44px;
+        padding: 5px 10px;
+      }
+      .lens-sub {
+        display: none;
+      }
+      .summary-metrics {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .summary-card {
+        padding: 14px 18px;
+        gap: 10px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .lens-preview-grid {
+        grid-template-columns: 1fr;
+      }
+      .summary-metrics {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .mastery-row {
+        grid-template-columns: 1fr;
+      }
+      .progress-wrap {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-lens="skim">
+  <canvas id="scanner-canvas"></canvas>
+
+  <!-- TITLE OVERLAY -->
+  <section id="title-screen" class="screen-layer" aria-label="Title Screen">
+    <div class="title-card interactive">
+      <div class="title-header-row">
+        <img class="title-emblem" src="assets/sprites/lens_emblem.png" alt="Lexicon Lens Emblem">
+        <div style="text-align: left;">
+          <div class="title-kicker">OPTICAL READING NAVIGATOR · ARCHIVAL SPRINT</div>
+          <h1 class="title-main">Lexicon Lens Sprint</h1>
+        </div>
+      </div>
+
+      <p class="title-subtitle">
+        Pilot three precision reading gears across dense historical dossiers. Match the optimal lens to each task to build your speed multiplier—and watch out for tight clocks and hidden qualifier traps.
+      </p>
+
+      <div class="lens-preview-grid">
+        <div class="lens-preview-card skim">
+          <div class="lens-preview-title">
+            <span>[1] SKIM</span>
+            <span class="lens-preview-rate">0.75× CLOCK</span>
+          </div>
+          <div class="lens-preview-desc">Highlights headings &amp; topic sentences. Fast, but blurs buried qualifier words.</div>
+        </div>
+        <div class="lens-preview-card scan">
+          <div class="lens-preview-title">
+            <span>[2] SCAN</span>
+            <span class="lens-preview-rate">1.0× CLOCK</span>
+          </div>
+          <div class="lens-preview-desc">Locks onto dates, names &amp; figures in amber brackets for rapid fact extraction.</div>
+        </div>
+        <div class="lens-preview-card close">
+          <div class="lens-preview-title">
+            <span>[3] CLOSE READ</span>
+            <span class="lens-preview-rate">2.1× DRAIN</span>
+          </div>
+          <div class="lens-preview-desc">Crystal-clear zoom revealing irony &amp; qualifiers—drains the clock fast on quick scans!</div>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="btn-primary" type="button">Launch Sprint</button>
+      </div>
+
+      <div class="title-meta-row">
+        <span id="control-hint">KEYS: <strong>1/2/3</strong> LENS · <strong>A–D</strong> ANSWER · <strong>M</strong> MUTE</span>
+        <span>BEST SCORE: <strong id="title-high-score">0</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAMEPLAY HUD -->
+  <section id="play-screen" class="screen-layer hidden" aria-label="Research Sprint HUD">
+    <header class="hud-top interactive">
+      <div class="hud-stats-group">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">STREAK</span>
+          <span id="hud-streak" class="stat-value">x1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">DOSSIER</span>
+          <span id="hud-round" class="stat-value">1/9</span>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span>RESEARCH PROGRESS</span>
+          <span id="hud-progress-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="hud-progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-right-group">
+        <div class="timer-box">
+          <div class="timer-row">
+            <span id="hud-drain-tag" class="timer-drain-tag">0.75×</span>
+            <span id="hud-timer" class="timer-value">16.0s</span>
+          </div>
+          <div class="timer-bar-track">
+            <div id="hud-timer-fill" class="timer-bar-fill"></div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">SFX</button>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <article id="dossier-panel" class="dossier-panel interactive" data-reveal="false">
+        <div class="dossier-header">
+          <div class="dossier-meta-left">
+            <span id="dossier-sector" class="dossier-sector">SECTOR I · ARC-1742-A</span>
+            <span id="dossier-title" class="dossier-title">The Third Pier Charter of Port Verdan</span>
+          </div>
+          <span id="lens-status-badge" class="lens-status-badge">SKIM · WIDE GIST</span>
+        </div>
+        <div id="passage-viewport" class="passage-viewport"></div>
+      </article>
+
+      <section class="task-panel interactive">
+        <div class="prompt-card">
+          <div id="prompt-tag" class="prompt-tag">RESEARCH BRIEF · SELECT OPTIMAL LENS</div>
+          <h2 id="prompt-question" class="prompt-question">Loading archival dossier...</h2>
+        </div>
+
+        <div id="answers-list" class="answers-list"></div>
+
+        <div id="debrief-card" class="debrief-card hidden">
+          <div class="debrief-top">
+            <span id="debrief-headline" class="debrief-headline">PERFECT SYNC</span>
+            <span id="debrief-points" class="debrief-points">+350 PTS</span>
+          </div>
+          <div id="debrief-note" class="debrief-note"></div>
+          <button id="btn-next" class="btn-next" type="button">Next Dossier</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lens-dock interactive" role="group" aria-label="Optical Reading Lenses">
+      <button id="lens-btn-skim" class="lens-btn active" data-lens="skim" type="button">
+        <span class="lens-btn-left">
+          <span class="lens-keycap">1</span>
+          <span class="lens-info">
+            <span class="lens-name">SKIM</span>
+            <span class="lens-sub">Headings &amp; Gist</span>
+          </span>
+        </span>
+        <span class="lens-rate-pill">0.75×</span>
+      </button>
+
+      <button id="lens-btn-scan" class="lens-btn" data-lens="scan" type="button">
+        <span class="lens-btn-left">
+          <span class="lens-keycap">2</span>
+          <span class="lens-info">
+            <span class="lens-name">SCAN</span>
+            <span class="lens-sub">Dates &amp; Names</span>
+          </span>
+        </span>
+        <span class="lens-rate-pill">1.0×</span>
+      </button>
+
+      <button id="lens-btn-close" class="lens-btn" data-lens="close" type="button">
+        <span class="lens-btn-left">
+          <span class="lens-keycap">3</span>
+          <span class="lens-info">
+            <span class="lens-name">CLOSE READ</span>
+            <span class="lens-sub">Nuance &amp; Tone</span>
+          </span>
+        </span>
+        <span class="lens-rate-pill">2.1× DRAIN</span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- END-OF-SPRINT SUMMARY -->
+  <section id="summary-screen" class="screen-layer hidden" aria-label="Sprint Summary">
+    <div class="summary-card interactive">
+      <div class="summary-header">
+        <div>
+          <div class="title-kicker">ARCHIVE SPRINT COMPLETE</div>
+          <h2 class="summary-title">Mission Telemetry</h2>
+        </div>
+        <div id="summary-rank" class="rank-badge">A</div>
+      </div>
+
+      <div class="summary-metrics">
+        <div class="metric-tile">
+          <div class="metric-label">FINAL SCORE</div>
+          <div id="sum-score" class="metric-val">0</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">ACCURACY</div>
+          <div id="sum-accuracy" class="metric-val">0%</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">LENS SYNC</div>
+          <div id="sum-efficiency" class="metric-val">0%</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">BEST STREAK</div>
+          <div id="sum-streak" class="metric-val">x1</div>
+        </div>
+      </div>
+
+      <div class="mastery-row">
+        <div class="mastery-pill" style="border-left: 3px solid var(--skim);">
+          <span style="color: var(--skim);">SKIM</span>
+          <span id="sum-skim">0/3</span>
+        </div>
+        <div class="mastery-pill" style="border-left: 3px solid var(--scan);">
+          <span style="color: var(--scan);">SCAN</span>
+          <span id="sum-scan">0/3</span>
+        </div>
+        <div class="mastery-pill" style="border-left: 3px solid var(--close);">
+          <span style="color: var(--close);">CLOSE READ</span>
+          <span id="sum-close">0/3</span>
+        </div>
+      </div>
+
+      <div class="summary-footer">
+        <div class="title-meta-row" style="margin: 0;">
+          <span>BEST RECORD: <strong id="sum-high-score">0</strong></span>
+        </div>
+        <button id="btn-replay" class="btn-primary" type="button">New Sprint</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Motif Constellation</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container" aria-label="Motif Constellation Star Chart"></div>
+
+    <!-- Diegetic HUD & Story Overlay Layer -->
+    <div id="ui-layer" class="ui-layer" aria-live="polite">
+      <!-- Top HUD Bar (visible during gameplay) -->
+      <header id="hud-bar" class="hud-bar hidden">
+        <div class="hud-group hud-left">
+          <div class="hud-progress-pill" id="hud-progress-pill">
+            <span class="hud-star-glyph" aria-hidden="true">✦</span>
+            <span id="hud-progress-text">0 / 3 Constellations Mapped</span>
+          </div>
+          <div class="hud-motif-chips" id="hud-motif-chips" aria-label="Motif Progress"></div>
+        </div>
+        <div class="hud-group hud-right">
+          <button id="btn-hint" class="hud-btn hud-btn-hint" type="button" title="Highlight next valid star link (H)">
+            <span class="btn-icon" aria-hidden="true">✧</span>
+            <span class="btn-label">Pulse Hint</span>
+          </button>
+          <button id="btn-mute" class="hud-btn hud-btn-icon" type="button" aria-label="Toggle Audio" title="Toggle Audio (M)">
+            <span id="mute-icon" aria-hidden="true">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Desktop 4-Quadrant Chapter Excerpt Cards -->
+      <div id="chapter-quadrants" class="chapter-quadrants hidden"></div>
+
+      <!-- Compact / Mobile Docked Chapter Reader -->
+      <aside id="chapter-drawer" class="chapter-drawer hidden" aria-label="Story Chapters">
+        <div class="drawer-tabs" id="drawer-tabs" role="tablist"></div>
+        <div class="drawer-body" id="drawer-body"></div>
+      </aside>
+
+      <!-- Emotional Context / Mismatch Feedback Banner -->
+      <div id="feedback-banner" class="feedback-banner hidden" role="status">
+        <div class="feedback-badge" id="feedback-badge"></div>
+        <div class="feedback-text" id="feedback-text"></div>
+      </div>
+
+      <!-- Title Screen Overlay (over live animated star-chart) -->
+      <section id="title-overlay" class="overlay-backdrop" aria-label="Title Screen">
+        <div class="title-panel">
+          <div class="title-kicker">LITERARY STAR-CHART</div>
+          <h1 class="title-heading">Motif Constellation</h1>
+          <p class="title-subtitle">
+            Chart recurring objects across four chapters to trace how their emotional meaning evolves—and unveil the abstract themes they symbolize.
+          </p>
+          <div class="title-legend">
+            <div class="legend-item">
+              <img src="assets/sprites/icon_compass.png" alt="Broken Compass" class="legend-icon">
+              <span>Broken Compass</span>
+            </div>
+            <div class="legend-item">
+              <img src="assets/sprites/icon_fog.png" alt="Rising Fog" class="legend-icon">
+              <span>Rising Fog</span>
+            </div>
+            <div class="legend-item">
+              <img src="assets/sprites/icon_cage.png" alt="Unlocked Cage" class="legend-icon">
+              <span>Unlocked Cage</span>
+            </div>
+          </div>
+          <p class="title-instructions" id="title-instructions">
+            Click or drag between matching motif stars across chapters I–IV.
+          </p>
+          <button id="btn-start" class="primary-cta" type="button" disabled>
+            Begin Charting
+          </button>
+        </div>
+      </section>
+
+      <!-- Thematic Symbolism Unlock Modal -->
+      <section id="theme-modal" class="overlay-backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="theme-modal-title">
+        <div class="modal-card theme-card">
+          <div class="modal-header">
+            <img id="theme-motif-icon" class="modal-motif-icon" src="" alt="">
+            <div>
+              <div class="modal-kicker">CONSTELLATION LINKED</div>
+              <h2 id="theme-modal-title" class="modal-title"></h2>
+            </div>
+          </div>
+          <div class="evolution-strip" id="theme-evolution-strip"></div>
+          <p class="modal-prompt">What abstract idea does this recurring motif ultimately symbolize?</p>
+          <div class="theme-choices" id="theme-choices"></div>
+          <div id="theme-hint-msg" class="theme-hint-msg hidden"></div>
+        </div>
+      </section>
+
+      <!-- Epigraph Quote Unveiling Modal (after unlocking a motif's theme) -->
+      <section id="quote-modal" class="overlay-backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="quote-modal-title">
+        <div class="modal-card quote-card">
+          <div class="modal-kicker">SYMBOLISM UNVEILED</div>
+          <div class="quote-motif-row">
+            <img id="quote-motif-icon" class="modal-motif-icon" src="" alt="">
+            <div>
+              <h2 id="quote-modal-title" class="modal-title"></h2>
+              <div id="quote-theme-badge" class="quote-theme-badge"></div>
+            </div>
+          </div>
+          <blockquote id="quote-epigraph" class="quote-epigraph"></blockquote>
+          <p id="quote-insight" class="quote-insight"></p>
+          <button id="btn-quote-continue" class="primary-cta" type="button">Return to Star-Chart</button>
+        </div>
+      </section>
+
+      <!-- Completion Celebration Overlay (3/3 Constellations Mapped) -->
+      <section id="victory-modal" class="overlay-backdrop hidden" aria-modal="true" role="dialog" aria-labelledby="victory-title">
+        <div class="modal-card victory-card">
+          <div class="modal-kicker">CELESTIAL ATLAS COMPLETE</div>
+          <h2 id="victory-title" class="modal-title">All Three Motifs Mapped</h2>
+          <p class="victory-subtitle">
+            Every recurring object has been traced across the four chapters, revealing the hidden architecture of the story.
+          </p>
+          <div id="victory-summary" class="victory-summary"></div>
+          <div class="victory-actions">
+            <button id="btn-play-again" class="primary-cta" type="button">Play Again</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

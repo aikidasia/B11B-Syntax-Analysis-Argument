@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Spelling Weld Vault</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralVault';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraVault';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraVault';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #08121c;
+      font-family: 'ChakraVault', system-ui, sans-serif;
+      color: #f6ecd5;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .vault-modal {
+      pointer-events: auto;
+      position: relative;
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(11, 31, 42, 0.96) 0%, rgba(7, 19, 28, 0.97) 100%);
+      border: 3px solid #d4a84f;
+      border-radius: 14px;
+      box-shadow:
+        0 0 0 2px #1a2d3a,
+        0 0 0 5px rgba(212, 168, 79, 0.35),
+        0 20px 50px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 rgba(255, 232, 168, 0.35);
+      padding: 24px 26px 22px;
+      text-align: center;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .vault-modal.hidden {
+      display: none;
+    }
+
+    .vault-crest {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(212, 168, 79, 0.65);
+      color: #f3d27a;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .vault-title {
+      margin: 0 0 6px;
+      font-family: 'SpectralVault', Georgia, serif;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      color: #f8e2a4;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8), 0 0 22px rgba(212, 168, 79, 0.3);
+      letter-spacing: 0.02em;
+    }
+
+    .vault-subtitle {
+      margin: 0 auto 16px;
+      max-width: 440px;
+      font-size: clamp(13px, 2.2vw, 15px);
+      line-height: 1.45;
+      color: #c7d9d4;
+    }
+
+    .rule-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0 0 18px;
+      text-align: left;
+    }
+
+    .rule-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(14, 38, 48, 0.88);
+      border: 1.5px solid rgba(212, 168, 79, 0.35);
+    }
+
+    .rule-chip-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .rule-key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #08121c;
+    }
+
+    .rule-chip-ex {
+      font-size: 12px;
+      color: #b5ccc8;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .vault-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 46px;
+      padding: 10px 24px;
+      border-radius: 9px;
+      border: 2px solid #f4d37e;
+      background: linear-gradient(180deg, #d8a947 0%, #9f7322 100%);
+      color: #0b161f;
+      font-family: 'ChakraVault', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 245, 200, 0.55);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .vault-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .vault-btn:active {
+      transform: translateY(1px);
+    }
+
+    .vault-btn.secondary {
+      background: linear-gradient(180deg, #173847 0%, #0d222e 100%);
+      border-color: #8ea99f;
+      color: #e6f2ec;
+      font-size: 14px;
+      padding: 10px 18px;
+    }
+
+    .vault-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .controls-hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #9bb7b1;
+      letter-spacing: 0.03em;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .stat-card {
+      background: rgba(12, 34, 45, 0.85);
+      border: 1.5px solid rgba(212, 168, 79, 0.45);
+      border-radius: 8px;
+      padding: 10px 8px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #9bb7b1;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f8e2a4;
+    }
+
+    .badge-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 12px 0 16px;
+      max-height: 44dvh;
+      overflow-y: auto;
+      text-align: left;
+      padding-right: 4px;
+    }
+
+    .badge-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px;
+      border-radius: 9px;
+      background: rgba(13, 38, 45, 0.86);
+      border: 1.5px solid rgba(212, 168, 79, 0.55);
+    }
+
+    .badge-item.locked {
+      opacity: 0.48;
+      border-color: rgba(130, 152, 160, 0.35);
+      background: rgba(10, 22, 31, 0.72);
+    }
+
+    .badge-icon {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+
+    .badge-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f6dc8d;
+      margin-bottom: 2px;
+    }
+
+    .badge-word {
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+      margin-bottom: 3px;
+    }
+
+    .badge-hook {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #c7dbd6;
+    }
+
+    @media (max-height: 460px) {
+      .vault-modal {
+        padding: 10px 16px 10px;
+      }
+      .vault-crest {
+        font-size: 10px;
+        padding: 2px 10px;
+        margin-bottom: 4px;
+      }
+      .vault-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .vault-subtitle {
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .rule-preview-grid {
+        margin-bottom: 8px;
+        gap: 6px;
+      }
+      .rule-chip {
+        padding: 4px 8px;
+      }
+      .rule-chip-head {
+        font-size: 12px;
+      }
+      .rule-chip-ex {
+        font-size: 11px;
+      }
+      .vault-btn {
+        min-height: 44px;
+        padding: 8px 18px;
+        font-size: 14px;
+      }
+      .controls-hint {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Title Overlay -->
+    <div id="modal-title" class="vault-modal">
+      <div class="vault-crest">Orthography Bullion Division</div>
+      <h1 class="vault-title">Spelling Weld Vault</h1>
+      <p class="vault-subtitle">
+        Inspect vowel-consonant &amp; stress patterns on incoming word ingots, then route each weld to the right brass chute before the vault timer locks!
+      </p>
+      <div class="rule-preview-grid">
+        <div class="rule-chip">
+          <div class="rule-chip-head" style="color:#6ee7b7">
+            <span class="rule-key" style="background:#10b981">1 / A</span> Double Final
+          </div>
+          <div class="rule-chip-ex">run + ing → running (stressed CVC)</div>
+        </div>
+        <div class="rule-chip">
+          <div class="rule-chip-head" style="color:#7dd3fc">
+            <span class="rule-key" style="background:#38bdf8">2 / S</span> Drop Silent-e
+          </div>
+          <div class="rule-chip-ex">hope + ing → hoping (e + vowel)</div>
+        </div>
+        <div class="rule-chip">
+          <div class="rule-chip-head" style="color:#fcd34d">
+            <span class="rule-key" style="background:#f59e0b">3 / D</span> Keep-e / Soft C-G
+          </div>
+          <div class="rule-chip-ex">notice + able → noticeable</div>
+        </div>
+        <div class="rule-chip">
+          <div class="rule-chip-head" style="color:#f0abfc">
+            <span class="rule-key" style="background:#e879f9">4 / F</span> Special / Exception
+          </div>
+          <div class="rule-chip-ex">weird, seize, -ible/-ence, unstressed</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="vault-btn" disabled>Start Vault</button>
+        <button id="btn-title-ledger" class="vault-btn secondary">Badge Ledger (<span id="title-badge-count">0/10</span>)</button>
+      </div>
+      <div id="title-controls-hint" class="controls-hint">
+        Keys 1–4 or A/S/D/F to route gates • Space for Chrono-Brake Slow-Mo
+      </div>
+    </div>
+
+    <!-- Vault Cleared Overlay -->
+    <div id="modal-cleared" class="vault-modal hidden">
+      <div class="vault-crest">Vault Door Unlocked</div>
+      <h2 id="cleared-title" class="vault-title">Vault 1 Certified!</h2>
+      <p id="cleared-subtitle" class="vault-subtitle">Every spelling weld passed inspection.</p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Score</div>
+          <div id="cleared-score" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Accuracy</div>
+          <div id="cleared-acc" class="stat-value">100%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Badges</div>
+          <div id="cleared-badges" class="stat-value">0/10</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-next-vault" class="vault-btn">Next Vault</button>
+        <button id="btn-cleared-ledger" class="vault-btn secondary">View Badges</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="modal-gameover" class="vault-modal hidden">
+      <div class="vault-crest" style="color:#fda4af;border-color:rgba(244,63,94,0.65);background:rgba(244,63,94,0.14)">Vault Sealed</div>
+      <h2 id="gameover-title" class="vault-title">Shift Ended</h2>
+      <p id="gameover-reason" class="vault-subtitle">The vault timer expired before certification completed.</p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Final Score</div>
+          <div id="gameover-score" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">High Score</div>
+          <div id="gameover-high" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Welds</div>
+          <div id="gameover-welds" class="stat-value">0</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-retry" class="vault-btn">Retry Vault</button>
+        <button id="btn-gameover-ledger" class="vault-btn secondary">Badge Ledger</button>
+      </div>
+    </div>
+
+    <!-- Collector Badge Ledger Modal -->
+    <div id="modal-ledger" class="vault-modal hidden">
+      <div class="vault-crest">Exception Collector Ledger</div>
+      <h2 class="vault-title" style="font-size:clamp(22px,4vw,32px)">Rare Spelling Badges</h2>
+      <p class="vault-subtitle" style="margin-bottom:8px">
+        Certify gleaming gold Exception ingots to unlock permanent collector seals and memory hooks.
+      </p>
+      <div id="ledger-list" class="badge-list"></div>
+      <div class="btn-row">
+        <button id="btn-close-ledger" class="vault-btn">Close Ledger</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
