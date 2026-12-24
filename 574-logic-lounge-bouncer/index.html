@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Logic Lounge Bouncer</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b081b;
+      --panel-bg: rgba(14, 10, 34, 0.88);
+      --panel-border: rgba(56, 189, 248, 0.42);
+      --neon-cyan: #38bdf8;
+      --neon-magenta: #ff2a85;
+      --neon-gold: #facc15;
+      --neon-emerald: #2dd4bf;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= HUD LAYER ================= */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: 19px;
+      font-weight: 700;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #hud-streak {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.25), rgba(255, 42, 133, 0.25));
+      border-color: var(--neon-gold);
+      color: var(--neon-gold);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .strikes-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .strike-pip {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .strike-pip.alive {
+      background: rgba(45, 212, 191, 0.22);
+      border: 1.5px solid var(--neon-emerald);
+      color: var(--neon-emerald);
+      text-shadow: 0 0 8px rgba(45, 212, 191, 0.7);
+    }
+
+    .strike-pip.lost {
+      background: rgba(255, 42, 133, 0.16);
+      border: 1.5px solid rgba(255, 42, 133, 0.55);
+      color: #ff4d6d;
+      opacity: 0.75;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--neon-cyan);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ================= MIDDLE ZONE: TICKET + FEEDBACK ================= */
+    .mid-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: auto;
+      max-width: min(560px, 92vw);
+    }
+
+    #ticket-card {
+      pointer-events: auto;
+      width: 100%;
+      background: rgba(15, 11, 38, 0.93);
+      border: 2px solid var(--neon-cyan);
+      border-radius: 14px;
+      padding: 12px 16px 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.22);
+      transition: transform 0.18s ease, opacity 0.18s ease, border-color 0.2s ease;
+    }
+
+    #ticket-card.ticket-leaving {
+      transform: translateX(18px) scale(0.97);
+      opacity: 0.5;
+    }
+
+    #ticket-card.type-influencer {
+      border-color: var(--neon-magenta);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 42, 133, 0.28);
+    }
+
+    #ticket-card.type-master {
+      border-color: var(--neon-gold);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 22px rgba(250, 204, 21, 0.3);
+    }
+
+    .ticket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    #customer-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--neon-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+    }
+
+    #ticket-card.type-influencer #customer-badge {
+      background: rgba(255, 42, 133, 0.22);
+      color: #ff7ab8;
+      border-color: rgba(255, 42, 133, 0.6);
+    }
+
+    #ticket-card.type-master #customer-badge {
+      background: rgba(250, 204, 21, 0.22);
+      color: var(--neon-gold);
+      border-color: rgba(250, 204, 21, 0.65);
+    }
+
+    #speaker-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    #quote-text {
+      font-size: clamp(15px, 1.9vw, 19px);
+      line-height: 1.35;
+      color: #ffffff;
+      font-weight: 400;
+      margin-bottom: 10px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+
+    .urgency-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    #urgency-fill {
+      height: 100%;
+      width: 2%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-emerald), var(--neon-cyan));
+      transition: width 0.08s linear;
+    }
+
+    #urgency-fill.urgent {
+      background: linear-gradient(90deg, #ff9f43, #ff2a85);
+    }
+
+    #feedback-toast {
+      pointer-events: none;
+      width: 100%;
+      border-radius: 10px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 13px;
+      line-height: 1.3;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+    }
+
+    #feedback-toast.ok {
+      background: rgba(13, 55, 52, 0.94);
+      border: 1.5px solid var(--neon-emerald);
+      color: #d1fae5;
+    }
+
+    #feedback-toast.err {
+      background: rgba(68, 12, 34, 0.96);
+      border: 1.5px solid #ff4d6d;
+      color: #ffe4e6;
+    }
+
+    #feedback-toast strong {
+      font-size: 14px;
+      letter-spacing: 0.03em;
+    }
+
+    /* ================= BOTTOM CONTROL DECK ================= */
+    .control-deck {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      background: rgba(11, 8, 28, 0.9);
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    #btn-admit {
+      position: relative;
+      flex: 0 0 148px;
+      min-height: 58px;
+      border-radius: 10px;
+      border: 2px solid var(--neon-emerald);
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.28), rgba(16, 105, 96, 0.45));
+      color: #ecfdf5;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    #btn-admit:hover {
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.42), rgba(16, 105, 96, 0.65));
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.45);
+    }
+
+    #btn-admit:active {
+      transform: scale(0.96);
+    }
+
+    .admit-check {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--neon-emerald);
+    }
+
+    .admit-label {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.1;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .admit-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .admit-label small {
+      font-size: 11px;
+      font-weight: 400;
+      color: #a7f3d0;
+    }
+
+    #stamp-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stamp-btn {
+      position: relative;
+      min-height: 58px;
+      border-radius: 10px;
+      border: 1.5px solid var(--stamp-color, #ff2a85);
+      background: var(--stamp-tint, rgba(255, 42, 133, 0.16));
+      color: #fff;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 9px;
+      text-align: left;
+      transition: transform 0.1s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .stamp-btn:hover {
+      filter: brightness(1.18);
+      box-shadow: 0 0 14px var(--stamp-color);
+    }
+
+    .stamp-btn:active {
+      transform: scale(0.95);
+    }
+
+    .stamp-icon {
+      flex: 0 0 20px;
+      width: 20px;
+      height: 20px;
+      color: var(--stamp-color);
+    }
+
+    .stamp-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .stamp-text {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stamp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .stamp-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: #fff;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .stamp-sub {
+      font-size: 10.5px;
+      line-height: 1.15;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .key-hint {
+      flex-shrink: 0;
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    /* ================= OVERLAYS (TITLE / GAMEOVER / GUIDE) ================= */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(16, 10, 40, 0.55), rgba(7, 5, 18, 0.82));
+      backdrop-filter: blur(3px);
+    }
+
+    .neon-card {
+      width: min(520px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(14, 10, 34, 0.94);
+      border: 2px solid var(--neon-cyan);
+      border-radius: 18px;
+      padding: 24px 26px;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.25), 0 18px 48px rgba(0, 0, 0, 0.7);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--neon-magenta);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.03em;
+      color: #fff;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.65), 0 0 32px rgba(255, 42, 133, 0.4);
+      margin-bottom: 10px;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .title-rules {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .rule-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: #e2e8f0;
+    }
+
+    .rule-box strong {
+      display: block;
+      font-size: 12.5px;
+      margin-bottom: 3px;
+      color: var(--neon-gold);
+    }
+
+    #title-high-score {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--neon-gold);
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+
+    .primary-cta {
+      min-width: 220px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--neon-emerald);
+      background: linear-gradient(135deg, #0d9488, #2563eb);
+      color: #fff;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(45, 212, 191, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(45, 212, 191, 0.7);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* ================= CHEAT SHEET MODAL ================= */
+    .guide-card {
+      width: min(760px, 95vw);
+      text-align: left;
+    }
+
+    .guide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .guide-header h2 {
+      font-size: 22px;
+      color: var(--neon-cyan);
+    }
+
+    #guide-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .guide-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid var(--stamp-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .guide-item-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      color: var(--stamp-color);
+    }
+
+    .guide-icon {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+    }
+
+    .guide-icon svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .guide-key {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.4);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .guide-def {
+      font-size: 12.5px;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+
+    .guide-ex {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-style: italic;
+      line-height: 1.3;
+    }
+
+    /* ================= GAME OVER STATS ================= */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-box small {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-box strong {
+      display: block;
+      font-size: 22px;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    #go-new-record {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.22);
+      border: 1px solid var(--neon-gold);
+      color: var(--neon-gold);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    /* ================= RESPONSIVE EDITOR PANE & MOBILE LANDSCAPE ================= */
+    @media (max-width: 1040px) {
+      #stamp-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .stamp-sub {
+        display: none;
+      }
+      .stamp-btn {
+        min-height: 46px;
+        padding: 6px 8px;
+      }
+      #btn-admit {
+        flex: 0 0 124px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-layer {
+        padding: 6px 12px;
+        gap: 4px;
+      }
+      .hud-pill {
+        padding: 3px 8px;
+      }
+      .hud-value {
+        font-size: 15px;
+      }
+      .hud-btn {
+        min-height: 34px;
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .mid-zone {
+        max-width: min(460px, 72vw);
+      }
+      #ticket-card {
+        padding: 7px 11px 6px;
+      }
+      #quote-text {
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+      .control-deck {
+        padding: 6px;
+        gap: 6px;
+      }
+      .stamp-btn {
+        min-height: 44px;
+        padding: 4px 7px;
+      }
+      .stamp-name {
+        font-size: 12px;
+      }
+      #btn-admit {
+        flex: 0 0 112px;
+        min-height: 44px;
+        padding: 4px 8px;
+      }
+      .admit-label {
+        font-size: 14px;
+      }
+      .neon-card {
+        padding: 14px 18px;
+      }
+      .game-title {
+        font-size: 26px;
+        margin-bottom: 6px;
+      }
+      .title-desc {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-rules {
+        margin-bottom: 12px;
+      }
+      #guide-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- ACTIVE GAMEPLAY HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="top-bar">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill hidden" id="hud-streak">2 STREAK · 1x</div>
+        <div class="hud-pill">
+          <span class="hud-label" id="hud-wave">WAVE 1</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Strikes</span>
+          <div class="strikes-box" id="hud-strikes"></div>
+        </div>
+        <button type="button" class="hud-btn" id="btn-guide">? GUIDE</button>
+        <button type="button" class="hud-btn" id="btn-mute">🔊 ON</button>
+      </div>
+    </div>
+
+    <div class="mid-zone">
+      <div id="ticket-card" class="type-regular">
+        <div class="ticket-head">
+          <span id="customer-badge">CLUB PATRON</span>
+          <span id="speaker-name">Speaker</span>
+        </div>
+        <div id="quote-text">Loading next debate ticket...</div>
+        <div class="urgency-track">
+          <div id="urgency-fill"></div>
+        </div>
+      </div>
+
+      <div id="feedback-toast" class="hidden"></div>
+    </div>
+
+    <div class="control-deck">
+      <button type="button" id="btn-admit">✓ ADMIT</button>
+      <div id="stamp-grid"></div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="neon-card">
+      <div class="title-eyebrow">VIP VELVET ROPE · G7–G8 LOGIC CLUB</div>
+      <h1 class="game-title">LOGIC LOUNGE BOUNCER</h1>
+      <p class="title-desc">
+        Read each incoming debate ticket at the velvet rope. Admit sound arguments inside—and stamp sneaky logical fallacies straight into the rejection chute!
+      </p>
+      <div class="title-rules">
+        <div class="rule-box">
+          <strong>✓ ADMIT VALID</strong>
+          Press Space or tap Admit for clear, evidence-backed arguments.
+        </div>
+        <div class="rule-box">
+          <strong>⚡ STAMP FALLACIES</strong>
+          Keys 1–6 or tap the exact fallacy to bounce flawed claims.
+        </div>
+        <div class="rule-box">
+          <strong>★ 3 STRIKES</strong>
+          Watch for fast Influencers &amp; bonus Master Debaters!
+        </div>
+      </div>
+      <div id="title-high-score" class="hidden"></div>
+      <button type="button" id="btn-start" class="primary-cta">START SHIFT</button>
+    </div>
+  </div>
+
+  <!-- FALLACY CHEAT SHEET MODAL -->
+  <div id="guide-modal" class="overlay-backdrop hidden">
+    <div class="neon-card guide-card">
+      <div class="guide-header">
+        <h2>FALLACY CHEAT SHEET (PAUSED)</h2>
+        <button type="button" id="btn-guide-close" class="hud-btn">RESUME ✕</button>
+      </div>
+      <div id="guide-list"></div>
+    </div>
+  </div>
+
+  <!-- SHIFT SUMMARY / GAME OVER OVERLAY -->
+  <div id="gameover-overlay" class="overlay-backdrop hidden">
+    <div class="neon-card">
+      <div class="title-eyebrow">SHIFT ENDED · 3 STRIKES</div>
+      <h2 class="game-title">SHIFT SUMMARY</h2>
+      <div id="go-new-record" class="hidden">★ NEW HIGH SCORE! ★</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <small>Final Score</small>
+          <strong id="go-score">0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Best Shift</small>
+          <strong id="go-best">0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Accuracy</small>
+          <strong id="go-accuracy">0%</strong>
+        </div>
+        <div class="stat-box">
+          <small>Best Streak</small>
+          <strong id="go-streak">0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Sorted</small>
+          <strong id="go-sorted">0 / 0</strong>
+        </div>
+        <div class="stat-box">
+          <small>VIP Masters</small>
+          <strong id="go-masters">0</strong>
+        </div>
+      </div>
+      <button type="button" id="btn-play-again" class="primary-cta">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

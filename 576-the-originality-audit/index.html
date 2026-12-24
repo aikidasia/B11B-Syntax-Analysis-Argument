@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="pillowfort:mobile-ready">
+    <title>The Originality Audit</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- TITLE SCREEN OVER LIVE ANIMATED BALANCE SCALE -->
+      <section id="title-screen" aria-label="The Originality Audit Title Screen">
+        <canvas id="title-canvas" aria-hidden="true"></canvas>
+        <div class="title-sheet">
+          <div class="title-kicker">Academic Integrity Scanner · Grades 6–8</div>
+          <h1 class="title-heading">The Originality Audit</h1>
+          <p class="title-sub">
+            Compare student drafts against original sources, spot word-for-word lifting and sneaky
+            synonym-swap patchwriting, then stamp verified paraphrases or direct quotes with exact
+            citations.
+          </p>
+
+          <div class="legend-grid" aria-label="How to Audit Legend">
+            <div class="legend-chip lift">
+              <strong>RED · WORD-FOR-WORD LIFT</strong>
+              <p>Exact phrases copied without quotation marks. Rewrite structurally or quote directly.</p>
+            </div>
+            <div class="legend-chip patch">
+              <strong>AMBER · PATCHWRITING</strong>
+              <p>Same sentence skeleton with thesaurus synonym swaps. Flip the clause order and synthesize.</p>
+            </div>
+            <div class="legend-chip pass">
+              <strong>TEAL · VERIFIED &amp; CITED</strong>
+              <p>Genuine structural paraphrase or quoted phrase paired with an exact (Author, Year, p. #) stamp.</p>
+            </div>
+          </div>
+
+          <div class="title-actions">
+            <button id="start-audit-btn" class="btn btn-emerald" type="button">
+              Start Audit
+            </button>
+            <button id="title-mute-btn" class="btn btn-ghost" type="button">
+              Audio: ON
+            </button>
+          </div>
+          <div id="title-record" class="title-record">5 Progressive Cases · Mentor Certification</div>
+        </div>
+      </section>
+
+      <!-- MAIN EDITORIAL SCANNER WORKSPACE -->
+      <main id="game-screen" class="hidden" aria-label="Editorial Scanner Workspace">
+        <header class="top-bar">
+          <div class="top-left">
+            <div id="case-kicker" class="case-kicker">CASE 1 / 5 · MARINE BIOLOGY</div>
+            <div id="case-title" class="case-title">Coral Reef Symbiosis</div>
+          </div>
+
+          <div class="scale-wrap">
+            <canvas id="scale-canvas" aria-label="Originality Balance Scale"></canvas>
+          </div>
+
+          <div class="top-right">
+            <div class="stat-pill"><span>SCORE</span><strong id="hud-score">0</strong></div>
+            <div class="stat-pill"><span>STREAK</span><strong id="hud-streak">0</strong></div>
+            <button id="legend-btn" class="btn btn-ghost btn-icon" type="button" title="How to Audit">
+              ?
+            </button>
+            <button id="mute-btn" class="btn btn-ghost btn-icon" type="button" title="Toggle Audio">
+              SFX
+            </button>
+          </div>
+        </header>
+
+        <div class="workspace-body">
+          <div class="split-view">
+            <!-- LEFT PANEL: ORIGINAL SOURCE -->
+            <section class="paper-panel" aria-label="Original Source Passage">
+              <div class="panel-header">
+                <span class="panel-label">Original Source Passage</span>
+                <span id="source-pub" class="draft-meta">Oceanic Science Review</span>
+              </div>
+              <div id="source-meta-bar" class="source-meta-bar"></div>
+              <div id="source-body" class="panel-scroll"></div>
+              <div id="concept-bar" class="concept-bar">
+                KEY CONCEPT: Select a highlighted passage to inspect its source alignment.
+              </div>
+            </section>
+
+            <!-- RIGHT PANEL: STUDENT DRAFT + OVERLAP HEATMAP -->
+            <section class="paper-panel" aria-label="Student Draft Overlap Heatmap">
+              <div class="panel-header">
+                <span class="panel-label">Student Draft · Overlap Heatmap</span>
+                <span id="draft-student" class="draft-meta">Student Draft #104</span>
+              </div>
+              <div id="draft-body" class="panel-scroll"></div>
+              <div class="draft-footer">
+                <span id="flag-progress" class="flag-progress">0 / 2 Flagged Passages Stamped</span>
+                <button id="final-audit-btn" class="btn btn-emerald" type="button" disabled>
+                  Run Final Audit
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <!-- AUDIT WORKBENCH -->
+          <section id="workbench" class="workbench" aria-label="Passage Audit Workbench">
+            <div class="workbench-head">
+              <span id="wb-diagnostic" class="diagnostic-pill lift">
+                Select a flagged passage above to begin auditing.
+              </span>
+              <span id="wb-step-hint" class="workbench-step-label">
+                Step 1: Choose Rewrite · Step 2: Stamp Citation
+              </span>
+            </div>
+
+            <div id="options-grid" class="options-grid"></div>
+
+            <div class="citation-row">
+              <div id="citation-group" class="citation-group" role="group" aria-label="Citation Stamps"></div>
+              <button id="stamp-btn" class="btn btn-primary" type="button" disabled>
+                Stamp &amp; Verify
+              </button>
+            </div>
+
+            <div id="wb-feedback" class="workbench-feedback hidden"></div>
+          </section>
+        </div>
+      </main>
+
+      <!-- CASE COMPLETE AUDIT REPORT MODAL -->
+      <div id="case-report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-sheet">
+          <div class="report-header">
+            <div>
+              <div id="report-kicker" class="case-kicker">CASE 1 AUDIT COMPLETE</div>
+              <h2 id="report-title" class="case-title" style="font-size: 24px">Coral Reef Symbiosis</h2>
+            </div>
+            <div id="report-stamp" class="stamp-seal PASS">PASS</div>
+          </div>
+
+          <div class="report-stats">
+            <div class="report-stat-box">
+              <div class="label">Originality</div>
+              <div id="report-integrity" class="value">100%</div>
+            </div>
+            <div class="report-stat-box">
+              <div class="label">Citation Accuracy</div>
+              <div id="report-citations" class="value">2 / 2</div>
+            </div>
+            <div class="report-stat-box">
+              <div class="label">Case Points</div>
+              <div id="report-points" class="value">+240</div>
+            </div>
+          </div>
+
+          <div id="report-feedback-list" class="feedback-list"></div>
+
+          <div class="modal-actions">
+            <button id="reaudit-case-btn" class="btn btn-ghost" type="button">
+              Re-Audit Case
+            </button>
+            <button id="next-case-btn" class="btn btn-emerald" type="button">
+              Next Case →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINAL MENTOR REPORT MODAL -->
+      <div id="final-report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-sheet">
+          <div class="report-header">
+            <div>
+              <div class="case-kicker">FINAL MENTOR CERTIFICATION</div>
+              <h2 id="final-rank-title" class="case-title" style="font-size: 26px">Master Integrity Auditor</h2>
+            </div>
+            <div id="final-stamp" class="stamp-seal PASS">CERTIFIED</div>
+          </div>
+
+          <div class="report-stats">
+            <div class="report-stat-box">
+              <div class="label">Total Score</div>
+              <div id="final-score" class="value">0</div>
+            </div>
+            <div class="report-stat-box">
+              <div class="label">Cases Passed</div>
+              <div id="final-passed" class="value">0 / 5</div>
+            </div>
+            <div class="report-stat-box">
+              <div class="label">Best Score</div>
+              <div id="final-best" class="value">0</div>
+            </div>
+          </div>
+
+          <div id="final-ledger" class="feedback-list"></div>
+
+          <div class="modal-actions">
+            <button id="play-again-btn" class="btn btn-emerald" type="button">
+              Start New Audit
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOW TO AUDIT LEGEND MODAL -->
+      <div id="legend-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-sheet" style="max-width: 580px">
+          <div class="report-header">
+            <div>
+              <div class="case-kicker">EDITORIAL SCANNER GUIDE</div>
+              <h2 class="case-title" style="font-size: 22px">How to Audit a Draft</h2>
+            </div>
+            <button id="close-legend-btn" class="btn btn-ghost btn-icon" type="button">✕</button>
+          </div>
+
+          <div class="feedback-list">
+            <div class="feedback-item fail">
+              <div class="feedback-item-head"><span>RED · WORD-FOR-WORD LIFT</span><span>HIGH RISK</span></div>
+              <p>Copying exact phrases without quotation marks is plagiarism—even if you add a citation. Rewrite structurally or wrap exact phrases in quotation marks.</p>
+            </div>
+            <div class="feedback-item warn">
+              <div class="feedback-item-head"><span>AMBER · PATCHWRITING</span><span>MODERATE RISK</span></div>
+              <p>Swapping words with thesaurus synonyms while keeping the source’s sentence skeleton still counts as patchwriting. Flip clause order and explain the concept fresh.</p>
+            </div>
+            <div class="feedback-item pass">
+              <div class="feedback-item-head"><span>TEAL · VERIFIED PARAPHRASE / QUOTE</span><span>PASS</span></div>
+              <p>Genuine structural paraphrases and properly framed direct quotes preserve factual accuracy and always attach an exact <code>(Author, Year, p. #)</code> citation stamp.</p>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="legend-ok-btn" class="btn btn-primary" type="button">Got It</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="dist/bundle.js"></script>
+  </body>
+</html>

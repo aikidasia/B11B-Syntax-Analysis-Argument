@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Keystone Inference</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d1e;
+      --plate-bg: rgba(10, 20, 44, 0.90);
+      --plate-bg-hover: rgba(18, 36, 74, 0.95);
+      --plate-border: rgba(74, 214, 255, 0.38);
+      --cyan: #4de8ff;
+      --cyan-soft: rgba(77, 232, 255, 0.16);
+      --gold: #f4c96b;
+      --gold-soft: rgba(244, 201, 107, 0.16);
+      --crimson: #ff6268;
+      --crimson-soft: rgba(255, 98, 104, 0.18);
+      --emerald: #52f0a8;
+      --text-main: #eef6ff;
+      --text-dim: #a9c2e0;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-body: 'Spectral', Georgia, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic UI layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top HUD Bar */
+    #hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-bar.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      color: var(--text-main);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .hud-pill .label {
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+
+    .hud-pill .val-cyan {
+      color: var(--cyan);
+    }
+
+    .hud-pill .val-gold {
+      color: var(--gold);
+    }
+
+    #case-title-pill {
+      border-color: rgba(244, 201, 107, 0.45);
+      color: var(--gold);
+      font-size: 15px;
+      padding: 6px 16px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: var(--plate-bg-hover);
+      border-color: var(--cyan);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Bottom Region: Feedback Banner + 3-Column Blueprint Workbench */
+    #bottom-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #bottom-dock.hidden {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    #feedback-banner {
+      pointer-events: auto;
+      align-self: center;
+      max-width: 960px;
+      width: 100%;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--plate-border);
+      background: rgba(11, 22, 48, 0.94);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--text-main);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #feedback-banner.visible {
+      display: flex;
+    }
+
+    #feedback-banner.kind-error {
+      border-color: rgba(255, 98, 104, 0.75);
+      background: rgba(48, 14, 24, 0.94);
+    }
+
+    #feedback-banner.kind-warn {
+      border-color: rgba(244, 201, 107, 0.8);
+      background: rgba(44, 30, 12, 0.94);
+    }
+
+    #feedback-banner.kind-success {
+      border-color: rgba(82, 240, 168, 0.8);
+      background: rgba(10, 44, 34, 0.94);
+    }
+
+    #feedback-tag {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .kind-error #feedback-tag {
+      background: var(--crimson);
+      color: #1a0608;
+    }
+
+    .kind-warn #feedback-tag {
+      background: var(--gold);
+      color: #1c1304;
+    }
+
+    .kind-success #feedback-tag {
+      background: var(--emerald);
+      color: #042116;
+    }
+
+    #workbench {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: 1.35fr 1.15fr 0.85fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .panel {
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(120, 232, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(77, 232, 255, 0.22);
+      padding-bottom: 5px;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .panel-keystone .panel-title {
+      color: var(--gold);
+    }
+
+    .panel-inference .panel-title {
+      color: var(--emerald);
+    }
+
+    .panel-sub {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    /* Passage sentences */
+    .sentence-list, .deduction-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+      max-height: 220px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(14, 29, 62, 0.78);
+      border: 1px solid rgba(112, 178, 232, 0.26);
+      border-radius: 7px;
+      padding: 7px 10px;
+      color: var(--text-main);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.32;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+    }
+
+    .choice-btn:hover, .choice-btn:focus-visible {
+      background: rgba(24, 48, 96, 0.92);
+      border-color: rgba(77, 232, 255, 0.65);
+      outline: none;
+    }
+
+    .choice-btn:active {
+      transform: scale(0.99);
+    }
+
+    .choice-key {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--cyan);
+      background: rgba(77, 232, 255, 0.12);
+      border: 1px solid rgba(77, 232, 255, 0.35);
+      border-radius: 4px;
+      padding: 1px 6px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .panel-keystone .choice-key {
+      color: var(--gold);
+      background: rgba(244, 201, 107, 0.12);
+      border-color: rgba(244, 201, 107, 0.4);
+    }
+
+    .choice-btn.selected {
+      background: rgba(18, 56, 86, 0.95);
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px var(--cyan), 0 0 14px rgba(77, 232, 255, 0.3);
+    }
+
+    .panel-keystone .choice-btn.selected {
+      background: rgba(58, 44, 18, 0.92);
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold), 0 0 14px rgba(244, 201, 107, 0.3);
+    }
+
+    .choice-btn.hint-glow {
+      border-color: var(--gold);
+      background: rgba(66, 48, 16, 0.85);
+      box-shadow: 0 0 14px rgba(244, 201, 107, 0.45);
+    }
+
+    /* Right Bank: Inference & Lock Action */
+    .inference-quote {
+      background: rgba(10, 34, 44, 0.8);
+      border-left: 3px solid var(--emerald);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.38;
+      color: #e9fff5;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+
+    .status-chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(169, 194, 224, 0.28);
+      color: var(--text-dim);
+      background: rgba(9, 18, 38, 0.8);
+    }
+
+    .status-chip.ready {
+      border-color: rgba(82, 240, 168, 0.7);
+      color: var(--emerald);
+      background: rgba(14, 48, 38, 0.85);
+    }
+
+    .status-chip.alert {
+      border-color: rgba(255, 98, 104, 0.75);
+      color: #ff9fa3;
+      background: rgba(54, 14, 22, 0.88);
+    }
+
+    #lock-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, #16789c 0%, #24b4d8 100%);
+      color: #03131f;
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(77, 232, 255, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    #lock-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    #lock-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    #lock-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Title & Victory Overlays */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 17, 40, 0.25), rgba(5, 10, 24, 0.58));
+      pointer-events: auto;
+      transition: opacity 0.28s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(9, 19, 44, 0.92);
+      border: 1.5px solid rgba(77, 232, 255, 0.55);
+      border-radius: 14px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.7), 0 0 32px rgba(77, 232, 255, 0.18);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(77, 232, 255, 0.45);
+    }
+
+    .modal-desc {
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.48;
+      color: #d6e7fa;
+      max-width: 460px;
+    }
+
+    .modal-steps {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 4px 0;
+    }
+
+    .step-chip {
+      background: rgba(15, 31, 66, 0.85);
+      border: 1px solid rgba(77, 232, 255, 0.28);
+      border-radius: 8px;
+      padding: 8px 8px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .step-chip strong {
+      display: block;
+      color: var(--cyan);
+      margin-bottom: 2px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+
+    .primary-cta {
+      min-width: 200px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 9px;
+      border: 1px solid #8cf4ff;
+      background: linear-gradient(135deg, #1b90b8 0%, #3ee2ff 100%);
+      color: #031522;
+      font-family: var(--font-display);
+      font-size: 17px;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(62, 226, 255, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover, .primary-cta:focus-visible {
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .stats-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(14, 29, 62, 0.85);
+      border: 1px solid rgba(244, 201, 107, 0.35);
+      border-radius: 8px;
+      padding: 10px 8px;
+    }
+
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: var(--gold);
+    }
+
+    .stat-lbl {
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    /* Compact landscape phone & narrow editor-pane adjustments */
+    @media (max-width: 960px) {
+      #workbench {
+        gap: 7px;
+      }
+      .panel {
+        padding: 7px 9px;
+      }
+      .choice-btn {
+        font-size: 13px;
+        padding: 5px 8px;
+      }
+      .inference-quote {
+        font-size: 13.5px;
+        padding: 8px 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      #case-title-pill {
+        display: none;
+      }
+      .panel {
+        padding: 6px 8px;
+        gap: 4px;
+      }
+      .panel-header {
+        padding-bottom: 3px;
+      }
+      .panel-sub {
+        display: none;
+      }
+      .sentence-list, .deduction-list {
+        max-height: 124px;
+        gap: 3px;
+      }
+      .choice-btn {
+        font-size: 12px;
+        line-height: 1.22;
+        padding: 4px 7px;
+      }
+      .inference-quote {
+        font-size: 12.5px;
+        padding: 6px 8px;
+      }
+      #lock-btn {
+        min-height: 36px;
+        font-size: 13px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .modal-steps {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <header id="hud-bar" class="hidden" aria-label="Game status">
+      <div class="hud-group">
+        <div class="hud-pill"><span class="label">SPAN</span> <span id="hud-span" class="val-cyan">1 / 6</span></div>
+        <div class="hud-pill" id="case-title-pill">The Vanished Compass</div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill"><span class="label">SCORE</span> <span id="hud-score" class="val-gold">0</span></div>
+        <div class="hud-pill"><span class="label">STREAK</span> <span id="hud-streak" class="val-cyan">0</span></div>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle sound">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- Bottom Blueprint Workbench -->
+    <section id="bottom-dock" class="hidden" aria-label="Bridge blueprint controls">
+      <div id="feedback-banner" role="status" aria-live="polite">
+        <span id="feedback-tag">CLUE</span>
+        <span id="feedback-text"></span>
+      </div>
+
+      <div id="workbench">
+        <!-- Left Bank: What the Text Says -->
+        <div class="panel panel-evidence">
+          <div class="panel-header">
+            <span class="panel-title">Left Bank · What the Text Says</span>
+            <span class="panel-sub" id="evidence-hint-key">Click or 1–4</span>
+          </div>
+          <div id="sentence-list" class="sentence-list"></div>
+        </div>
+
+        <!-- Center Keystone: Logical Deduction -->
+        <div class="panel panel-keystone">
+          <div class="panel-header">
+            <span class="panel-title">Keystone · Logical Deduction</span>
+            <span class="panel-sub" id="deduction-hint-key">Click or Q / W / E</span>
+          </div>
+          <div id="deduction-list" class="deduction-list"></div>
+        </div>
+
+        <!-- Right Bank: Inference Claim & Lock -->
+        <div class="panel panel-inference">
+          <div class="panel-header">
+            <span class="panel-title">Right Bank · Inference</span>
+            <span class="panel-sub">Target Claim</span>
+          </div>
+          <div id="inference-claim" class="inference-quote"></div>
+          <div class="status-row">
+            <span id="chip-evidence" class="status-chip">Evidence</span>
+            <span id="chip-keystone" class="status-chip">Keystone</span>
+            <span id="chip-herrings" class="status-chip alert">Herrings: 1</span>
+          </div>
+          <button id="lock-btn" type="button" disabled>LOCK BRIDGE</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-kicker">Suspended Cosmic Library · Logic Engineering</div>
+      <h1 class="modal-title">KEYSTONE INFERENCE</h1>
+      <p class="modal-desc">
+        Bridge explicit clues from ancient passages to sound inferences across the starry chasm.
+        Zap drifting <strong>Red Herring</strong> debris with your Logic Beam, then lock in the evidence-backed keystone.
+      </p>
+      <div class="modal-steps">
+        <div class="step-chip"><strong>1 · ZAP DEBRIS</strong>Click floating false claims</div>
+        <div class="step-chip"><strong>2 · PICK EVIDENCE</strong>Select the proving sentence</div>
+        <div class="step-chip"><strong>3 · LOCK KEYSTONE</strong>Choose the sound deduction</div>
+      </div>
+      <button id="start-btn" class="primary-cta" type="button">START EXPEDITION</button>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-kicker">All Spans Bridged</div>
+      <h2 class="modal-title">LIBRARY CONNECTED</h2>
+      <p id="victory-summary" class="modal-desc">
+        Every inference span locked cleanly into place without a single wild leap left standing.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div id="stat-score" class="stat-num">0</div>
+          <div class="stat-lbl">TOTAL SCORE</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-streak" class="stat-num">0</div>
+          <div class="stat-lbl">BEST STREAK</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-zapped" class="stat-num">0</div>
+          <div class="stat-lbl">HERRINGS ZAPPED</div>
+        </div>
+      </div>
+      <button id="replay-btn" class="primary-cta" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Thesis Tower Blueprint</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #061224;
+      --bg-panel: rgba(9, 25, 48, 0.88);
+      --bg-slot: rgba(11, 31, 59, 0.78);
+      --bg-card: #0e2749;
+      --bg-card-hover: #143561;
+      --line-cyan: #38bdf8;
+      --line-soft: rgba(56, 189, 248, 0.34);
+      --line-bright: #7dd3fc;
+      --text-main: #f0f9ff;
+      --text-muted: #93c5fd;
+      --prong-1: #f59e0b;
+      --prong-2: #10b981;
+      --prong-3: #a855f7;
+      --danger: #f43f5e;
+      --success: #22d3ee;
+      --gold: #fbbf24;
+      --font-ui: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #blueprint-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    /* HUD Top Bar */
+    .hud-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: rgba(6, 18, 36, 0.88);
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.08);
+      backdrop-filter: blur(6px);
+      flex-shrink: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hud-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--line-cyan);
+      text-transform: uppercase;
+    }
+
+    .hud-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(14, 39, 73, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .stat-pill span.label {
+      color: var(--text-muted);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-hud {
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid var(--line-soft);
+      background: rgba(12, 34, 66, 0.9);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      padding: 7px 12px;
+      min-height: 36px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn-hud:hover {
+      background: rgba(24, 58, 107, 0.95);
+      border-color: var(--line-cyan);
+    }
+
+    .btn-hud:active {
+      transform: scale(0.96);
+    }
+
+    .btn-hud.active {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    /* Tower Stage (Left/Center) */
+    .tower-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+      padding: 18px 12px 14px 66px; /* Left room for color-coded guide cables & elevation ruler */
+      pointer-events: none;
+    }
+
+    .tower-frame {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      pointer-events: auto;
+    }
+
+    /* Individual Floor */
+    .floor-row {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 7px 10px 8px 12px;
+      background: rgba(7, 22, 43, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      border-left: 3px solid var(--line-cyan);
+      border-radius: 5px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+
+    .floor-row[data-prong="1"] { border-left-color: var(--prong-1); }
+    .floor-row[data-prong="2"] { border-left-color: var(--prong-2); }
+    .floor-row[data-prong="3"] { border-left-color: var(--prong-3); }
+    .floor-row[data-floor="5"] { border-left-color: var(--gold); }
+
+    .floor-row.floor-locked {
+      background: rgba(11, 37, 68, 0.92);
+      border-color: rgba(125, 211, 252, 0.72);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.24), inset 0 0 12px rgba(56, 189, 248, 0.12);
+    }
+
+    .floor-row.tower-complete {
+      background: rgba(10, 44, 78, 0.94);
+      border-color: #7dd3fc;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.38), inset 0 0 16px rgba(251, 191, 36, 0.12);
+    }
+
+    .floor-row.shake {
+      animation: floorShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.55) !important;
+    }
+
+    @keyframes floorShake {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-8px); }
+      30% { transform: translateX(7px); }
+      45% { transform: translateX(-6px); }
+      60% { transform: translateX(5px); }
+      75% { transform: translateX(-3px); }
+    }
+
+    .floor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .floor-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--line-bright);
+      text-transform: uppercase;
+    }
+
+    .prong-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #061224;
+    }
+
+    .prong-badge.p1 { background: var(--prong-1); }
+    .prong-badge.p2 { background: var(--prong-2); }
+    .prong-badge.p3 { background: var(--prong-3); color: #fff; }
+    .prong-badge.roof { background: var(--gold); }
+    .prong-badge.base { background: var(--line-cyan); }
+
+    .floor-status {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    .floor-row.floor-locked .floor-status {
+      color: #67e8f9;
+    }
+
+    .slots-grid {
+      display: grid;
+      gap: 7px;
+    }
+
+    .slots-grid.two-col {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .slots-grid.one-col {
+      grid-template-columns: 1fr;
+    }
+
+    /* Slot Box */
+    .slot-box {
+      position: relative;
+      min-height: 46px;
+      padding: 6px 9px;
+      background: var(--bg-slot);
+      border: 1.5px dashed rgba(125, 211, 252, 0.36);
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: border-color 0.16s, background 0.16s, transform 0.14s, box-shadow 0.16s;
+    }
+
+    .slot-box:hover:not(.locked) {
+      border-color: var(--line-cyan);
+      background: rgba(18, 52, 95, 0.88);
+    }
+
+    .slot-box.drop-hover:not(.locked) {
+      border-style: solid;
+      border-color: #67e8f9;
+      background: rgba(24, 72, 126, 0.94);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+      transform: scale(1.01);
+    }
+
+    .slot-box.hint-pulse:not(.locked) {
+      border-style: solid;
+      border-color: var(--gold);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
+    }
+
+    .slot-box.locked {
+      border-style: solid;
+      border-color: rgba(56, 189, 248, 0.72);
+      background: rgba(14, 46, 82, 0.95);
+      cursor: default;
+      animation: slotLockPop 0.28s ease-out;
+    }
+
+    .slot-box.locked[data-prong="1"] { border-color: rgba(245, 158, 11, 0.85); }
+    .slot-box.locked[data-prong="2"] { border-color: rgba(16, 185, 129, 0.85); }
+    .slot-box.locked[data-prong="3"] { border-color: rgba(168, 85, 247, 0.85); }
+
+    @keyframes slotLockPop {
+      0% { transform: scale(1.04); }
+      55% { transform: scale(0.98); }
+      100% { transform: scale(1); }
+    }
+
+    .slot-placeholder-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--line-cyan);
+      text-transform: uppercase;
+    }
+
+    .slot-placeholder-sub {
+      font-size: 12px;
+      color: rgba(147, 197, 253, 0.72);
+      line-height: 1.25;
+    }
+
+    .slot-card-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: #67e8f9;
+      text-transform: uppercase;
+    }
+
+    .slot-card-text {
+      font-size: 12.5px;
+      line-height: 1.3;
+      color: #f8fafc;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* Highlighted thesis prongs inside locked Thesis card */
+    .prong-hl {
+      padding: 0 3px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+    .prong-hl.p1 { background: rgba(245, 158, 11, 0.25); color: #fcd34d; border-bottom: 1.5px solid var(--prong-1); }
+    .prong-hl.p2 { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border-bottom: 1.5px solid var(--prong-2); }
+    .prong-hl.p3 { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; border-bottom: 1.5px solid var(--prong-3); }
+
+    /* Cable anchor dots */
+    .cable-node {
+      position: absolute;
+      left: -8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #061224;
+      background: rgba(147, 197, 253, 0.35);
+      pointer-events: none;
+    }
+
+    .cable-node.p1.lit { background: var(--prong-1); box-shadow: 0 0 10px var(--prong-1); }
+    .cable-node.p2.lit { background: var(--prong-2); box-shadow: 0 0 10px var(--prong-2); }
+    .cable-node.p3.lit { background: var(--prong-3); box-shadow: 0 0 10px var(--prong-3); }
+
+    /* Drafting Tray (Right Panel) */
+    .tray-panel {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-panel);
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .tray-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: rgba(11, 31, 59, 0.92);
+      border-bottom: 1px solid var(--line-soft);
+      flex-shrink: 0;
+    }
+
+    .tray-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--line-bright);
+      text-transform: uppercase;
+    }
+
+    .tray-hint-copy {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tray-cards {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      touch-action: pan-y;
+    }
+
+    .tray-cards::-webkit-scrollbar {
+      width: 6px;
+    }
+    .tray-cards::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 3px;
+    }
+
+    .outline-card {
+      position: relative;
+      padding: 9px 11px;
+      background: linear-gradient(180deg, rgba(16, 44, 82, 0.95) 0%, rgba(11, 32, 62, 0.96) 100%);
+      border: 1px solid rgba(125, 211, 252, 0.38);
+      border-left: 3px solid var(--line-cyan);
+      border-radius: 6px;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.14s, border-color 0.16s, box-shadow 0.16s, background 0.16s;
+    }
+
+    .outline-card:hover {
+      background: linear-gradient(180deg, rgba(22, 58, 106, 0.98) 0%, rgba(15, 42, 80, 0.98) 100%);
+      border-color: var(--line-bright);
+      transform: translateY(-1px);
+    }
+
+    .outline-card.selected {
+      border-color: #67e8f9;
+      border-left-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(103, 232, 249, 0.45), 0 6px 18px rgba(0, 0, 0, 0.4);
+      background: rgba(24, 65, 118, 0.98);
+    }
+
+    .outline-card.dragging-source {
+      opacity: 0.35;
+    }
+
+    .outline-card.rejected-flash {
+      animation: cardReject 0.4s ease-out;
+      border-color: var(--danger);
+    }
+
+    @keyframes cardReject {
+      0% { transform: translateX(-10px); border-color: var(--danger); }
+      35% { transform: translateX(8px); }
+      70% { transform: translateX(-4px); }
+      100% { transform: translateX(0); }
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .card-code {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--line-cyan);
+    }
+
+    .card-grip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: rgba(147, 197, 253, 0.6);
+    }
+
+    .card-body {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #f8fafc;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* Floating Drag Ghost */
+    #drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 90;
+      pointer-events: none;
+      width: 300px;
+      max-width: 78vw;
+      padding: 10px 12px;
+      background: rgba(18, 54, 102, 0.96);
+      border: 1.5px solid #67e8f9;
+      border-left: 4px solid var(--gold);
+      border-radius: 6px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.45);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.32;
+      display: none;
+      transform: translate(-50%, -50%) rotate(-1.2deg);
+    }
+
+    /* Feedback Status Strip (docked inside Drafting Tray so it never overlaps tower floors) */
+    #feedback-toast {
+      display: none;
+      flex-shrink: 0;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: 0.02em;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    #feedback-toast.show {
+      display: block;
+    }
+
+    #feedback-toast.error {
+      background: rgba(136, 19, 55, 0.94);
+      border-bottom-color: #fb7185;
+      color: #ffe4e6;
+    }
+
+    #feedback-toast.success {
+      background: rgba(8, 51, 68, 0.94);
+      border-bottom-color: #22d3ee;
+      color: #cffafe;
+    }
+
+    #feedback-toast.info {
+      background: rgba(30, 41, 59, 0.94);
+      border-bottom-color: var(--gold);
+      color: #fef3c7;
+    }
+
+    #ui-root.ui-hidden {
+      display: none;
+    }
+
+    /* Title & Completion Overlays */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(6, 20, 42, 0.64) 0%, rgba(4, 12, 26, 0.86) 100%);
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .blueprint-modal {
+      width: min(560px, 94vw);
+      padding: 26px 28px;
+      background: linear-gradient(180deg, rgba(9, 28, 54, 0.96) 0%, rgba(6, 18, 36, 0.98) 100%);
+      border: 1.5px solid var(--line-cyan);
+      border-radius: 10px;
+      box-shadow: 0 0 42px rgba(56, 189, 248, 0.28), 0 18px 50px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      position: relative;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--line-cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: clamp(26px, 4.5vw, 40px);
+      font-weight: 700;
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+    }
+
+    .modal-desc {
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      margin: 0 0 18px;
+    }
+
+    .prong-legend {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      background: rgba(14, 39, 73, 0.88);
+      border: 1px solid rgba(125, 211, 252, 0.25);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #e2e8f0;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1.5px solid #67e8f9;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 12px 28px;
+      min-height: 46px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(14, 165, 233, 0.45);
+      transition: transform 0.12s, box-shadow 0.16s, filter 0.16s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.7);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .modal-stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .modal-stat-card {
+      padding: 10px 8px;
+      background: rgba(14, 39, 73, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 6px;
+    }
+
+    .modal-stat-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .modal-stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Reflow */
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1.3fr) minmax(220px, 0.9fr);
+        gap: 8px;
+        margin-top: 6px;
+      }
+      .tower-stage {
+        padding: 10px 6px 8px 46px;
+      }
+      .hud-bar {
+        padding: 5px 10px;
+      }
+      .hud-title {
+        font-size: 14px;
+      }
+      .slot-card-text, .card-body {
+        font-size: 11.5px;
+      }
+    }
+
+    @media (max-height: 500px) {
+      #ui-root {
+        padding: 6px 8px;
+      }
+      .hud-bar {
+        padding: 4px 10px;
+      }
+      .hud-code {
+        display: none;
+      }
+      .tower-stage {
+        padding: 6px 4px 4px 44px;
+        overflow-y: auto;
+        justify-content: flex-start;
+      }
+      .tower-frame {
+        gap: 4px;
+      }
+      .floor-row {
+        padding: 4px 7px 5px 9px;
+        gap: 3px;
+      }
+      .slot-box {
+        min-height: 36px;
+        padding: 4px 7px;
+      }
+      .slot-placeholder-sub {
+        font-size: 11px;
+      }
+      .slot-card-text, .card-body {
+        font-size: 11px;
+        line-height: 1.24;
+      }
+      .outline-card {
+        padding: 6px 8px;
+      }
+      .blueprint-modal {
+        padding: 16px 20px;
+      }
+      .modal-desc {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      .prong-legend {
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="blueprint-canvas"></canvas>
+
+  <div id="ui-root" class="ui-hidden">
+    <!-- Persistent Top HUD -->
+    <header class="hud-bar" id="hud-bar">
+      <div class="hud-left">
+        <div class="hud-brand">
+          <div class="hud-code" id="hud-tower-code">TOWER 01 // CIVIC GREEN</div>
+          <div class="hud-title" id="hud-tower-title">Urban Rooftop Gardens</div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill"><span class="label">TOWER</span> <strong id="hud-level">1/3</strong></div>
+        <div class="stat-pill"><span class="label">LOCKED</span> <strong id="hud-progress">0/9</strong></div>
+        <div class="stat-pill"><span class="label">SCORE</span> <strong id="hud-score">0</strong></div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="btn-hud" id="btn-hint" type="button" title="Highlight a matching slot">HINT</button>
+        <button class="btn-hud" id="btn-reset" type="button" title="Reset current tower">RESET</button>
+        <button class="btn-hud" id="btn-mute" type="button" title="Toggle sound">AUDIO: ON</button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace: Tower Elevation + Drafting Tray -->
+    <main class="workspace" id="workspace">
+      <section class="tower-stage" id="tower-stage" aria-label="5-Floor Essay Skyscraper Blueprint">
+        <div class="tower-frame" id="tower-frame">
+          <!-- Floors 5 down to 1 are rendered dynamically here -->
+        </div>
+      </section>
+
+      <aside class="tray-panel" id="tray-panel" aria-label="Outline Card Drafting Tray">
+        <div class="tray-header">
+          <div class="tray-title">DRAFTING TRAY (<span id="tray-count">10</span>)</div>
+          <div class="tray-hint-copy" id="tray-instruction">Drag or tap card → slot</div>
+        </div>
+        <div id="feedback-toast" role="status" aria-live="polite"></div>
+        <div class="tray-cards" id="tray-cards">
+          <!-- Shuffled outline cards rendered dynamically here -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Floating Drag Ghost -->
+  <div id="drag-ghost"></div>
+
+  <!-- Title Screen Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="blueprint-modal">
+      <div class="modal-kicker">ARCHITECTURAL ESSAY ELEVATION // GRADES 6–8</div>
+      <h1 class="modal-title">THESIS TOWER BLUEPRINT</h1>
+      <p class="modal-desc">
+        Assemble 5-paragraph essays from Foundation to Roof. Map each Body Paragraph's Topic Sentence to its matching Thesis Prong, link supporting Evidence, and reject copy-paste conclusions!
+      </p>
+      <div class="prong-legend">
+        <div class="legend-chip"><span class="legend-dot" style="background:#f59e0b"></span>PRONG 1 → FLOOR 2</div>
+        <div class="legend-chip"><span class="legend-dot" style="background:#10b981"></span>PRONG 2 → FLOOR 3</div>
+        <div class="legend-chip"><span class="legend-dot" style="background:#a855f7"></span>PRONG 3 → FLOOR 4</div>
+      </div>
+      <button class="btn-primary" id="btn-start" type="button">START DRAFTING</button>
+    </div>
+  </div>
+
+  <!-- Level Complete / All Complete Overlay -->
+  <div class="overlay-backdrop hidden" id="complete-overlay">
+    <div class="blueprint-modal">
+      <div class="modal-kicker" id="complete-kicker">STRUCTURAL INTEGRITY 100%</div>
+      <h2 class="modal-title" id="complete-title">BLUEPRINT CERTIFIED!</h2>
+      <p class="modal-desc" id="complete-desc">
+        All 5 essay floors are structurally locked with verified thesis-to-topic cables and a synthesized conclusion.
+      </p>
+      <div class="modal-stats-row">
+        <div class="modal-stat-card">
+          <div class="modal-stat-val" id="complete-score">0</div>
+          <div class="modal-stat-lbl">SCORE</div>
+        </div>
+        <div class="modal-stat-card">
+          <div class="modal-stat-val" id="complete-accuracy">100%</div>
+          <div class="modal-stat-lbl">ACCURACY</div>
+        </div>
+        <div class="modal-stat-card">
+          <div class="modal-stat-val" id="complete-towers">1/3</div>
+          <div class="modal-stat-lbl">TOWERS</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-next-tower" type="button">NEXT BLUEPRINT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

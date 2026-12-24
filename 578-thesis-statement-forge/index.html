@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Thesis Statement Forge</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-ink: #0f1726;
+      --blueprint-deep: #15233b;
+      --blueprint-panel: rgba(17, 29, 49, 0.90);
+      --parchment: #f6eedc;
+      --parchment-warm: #efe2c4;
+      --parchment-border: #cbb486;
+      --ink-dark: #1d2433;
+      --ink-muted: #4b5568;
+      --brass: #d49b38;
+      --brass-bright: #f4c762;
+      --brass-dark: #8c611c;
+      --topic-accent: #e5a336;
+      --claim-accent: #4aa8f0;
+      --reason-accent: #3ec48f;
+      --crimson: #c93b3b;
+      --crimson-glow: #ff6b6b;
+      --emerald: #2eb87d;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-ink);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #forge-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 0;
+    }
+
+    #app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding:
+        calc(12px + var(--safe-top))
+        calc(16px + var(--safe-right))
+        calc(12px + var(--safe-bottom))
+        calc(16px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* ---------- TITLE OVERLAY ---------- */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(18, 32, 56, 0.55), rgba(10, 15, 26, 0.84));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      width: min(640px, 94vw);
+      background: linear-gradient(165deg, rgba(247, 239, 221, 0.97), rgba(235, 222, 194, 0.97));
+      color: var(--ink-dark);
+      border: 3px solid var(--brass);
+      border-radius: 14px;
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.6),
+        inset 0 0 0 2px rgba(255, 250, 236, 0.7),
+        0 0 36px rgba(212, 155, 56, 0.28);
+      padding: 26px 32px;
+      text-align: center;
+      position: relative;
+    }
+    .title-crest-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .title-crest-img {
+      width: 66px;
+      height: 66px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+    }
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass-dark);
+      margin-bottom: 4px;
+    }
+    .title-heading {
+      font-size: clamp(28px, 4.4vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: #162033;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+    .title-subtitle {
+      font-size: clamp(15px, 2vw, 18px);
+      line-height: 1.4;
+      color: #2f3a4f;
+      margin: 0 auto 16px;
+      max-width: 520px;
+    }
+    .title-pillars {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .pillar-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #17243b;
+      color: #f6eedc;
+      border: 1.5px solid var(--brass);
+    }
+    .pillar-chip.topic { border-color: var(--topic-accent); color: #ffd98a; }
+    .pillar-chip.claim { border-color: var(--claim-accent); color: #a7dcff; }
+    .pillar-chip.reason { border-color: var(--reason-accent); color: #9bf0cb; }
+
+    .btn-primary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 13px 28px;
+      min-height: 46px;
+      border-radius: 10px;
+      border: 2px solid #f7d98b;
+      background: linear-gradient(180deg, #e0a63b 0%, #b3781d 100%);
+      color: #141b29;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+    .btn-primary:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+      filter: grayscale(0.4);
+    }
+
+    .btn-secondary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 16px;
+      min-height: 44px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(212, 155, 56, 0.65);
+      background: rgba(21, 35, 59, 0.92);
+      color: var(--parchment);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .btn-secondary:hover {
+      background: rgba(32, 52, 86, 0.96);
+    }
+    .btn-secondary:active {
+      transform: translateY(1px);
+    }
+
+    .title-best {
+      margin-top: 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* ---------- MAIN WORKBENCH LAYOUT ---------- */
+    .workbench {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 1220px;
+      height: 100%;
+      margin: 0 auto;
+    }
+    .workbench.hidden {
+      display: none;
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--blueprint-panel);
+      border: 1.5px solid rgba(212, 155, 56, 0.55);
+      border-radius: 12px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .blueprint-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: rgba(212, 155, 56, 0.18);
+      border: 1.5px solid var(--brass);
+      color: var(--brass-bright);
+      padding: 5px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .prompt-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+    .prompt-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #9dc2eb;
+      line-height: 1.1;
+    }
+    .prompt-text {
+      font-size: clamp(14px, 1.8vw, 19px);
+      font-weight: 700;
+      color: #fff9ec;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .stat-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      background: rgba(11, 19, 34, 0.85);
+      border: 1px solid rgba(212, 155, 56, 0.45);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+    .stat-pill strong {
+      color: var(--brass-bright);
+    }
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(212, 155, 56, 0.55);
+      background: rgba(11, 19, 34, 0.88);
+      color: var(--parchment);
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover {
+      background: rgba(28, 45, 74, 0.95);
+    }
+
+    /* Center Forge Beam Area */
+    .forge-stage {
+      background: linear-gradient(180deg, rgba(17, 30, 52, 0.90), rgba(14, 24, 42, 0.93));
+      border: 2px solid rgba(212, 155, 56, 0.65);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), inset 0 0 28px rgba(74, 168, 240, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .beam-slots {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      position: relative;
+    }
+
+    .lock-slot {
+      position: relative;
+      background: rgba(10, 18, 32, 0.78);
+      border: 2px dashed rgba(212, 155, 56, 0.45);
+      border-radius: 11px;
+      padding: 10px 12px;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background 0.16s ease;
+    }
+    .lock-slot[data-slot="topic"] { --slot-color: var(--topic-accent); }
+    .lock-slot[data-slot="claim"] { --slot-color: var(--claim-accent); }
+    .lock-slot[data-slot="reasoning"] { --slot-color: var(--reason-accent); }
+
+    .lock-slot.selected,
+    .lock-slot.drag-over {
+      border-style: solid;
+      border-color: var(--slot-color);
+      background: rgba(24, 42, 72, 0.92);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--slot-color) 45%, transparent);
+      transform: translateY(-1px);
+    }
+    .lock-slot.filled {
+      border-style: solid;
+      border-color: var(--slot-color);
+      background: linear-gradient(160deg, rgba(246, 238, 220, 0.97), rgba(235, 223, 196, 0.96));
+      color: var(--ink-dark);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--slot-color) 35%, transparent);
+    }
+    .lock-slot.slot-error {
+      border-color: var(--crimson-glow) !important;
+      box-shadow: 0 0 22px rgba(255, 90, 90, 0.65) !important;
+    }
+    .lock-slot.slot-locked {
+      border-color: #46e09c !important;
+      box-shadow: 0 0 22px rgba(62, 196, 143, 0.55) !important;
+    }
+
+    .slot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .slot-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--slot-color);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .lock-slot.filled .slot-tag {
+      color: #1f2b42;
+      background: color-mix(in srgb, var(--slot-color) 28%, #fff6e3);
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--slot-color) 70%, #000);
+    }
+    .slot-lock-icon {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      opacity: 0.85;
+    }
+    .slot-body {
+      font-size: clamp(13px, 1.45vw, 15.5px);
+      line-height: 1.32;
+      font-weight: 400;
+      overflow-wrap: break-word;
+    }
+    .lock-slot:not(.filled) .slot-body {
+      color: rgba(203, 219, 240, 0.65);
+      font-style: italic;
+      font-size: 13px;
+    }
+    .lock-slot.filled .slot-body {
+      font-weight: 700;
+      color: #162033;
+    }
+    .slot-remove-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #6b5735;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    /* Live Preview + Controls Row */
+    .beam-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(9, 15, 28, 0.72);
+      border: 1px solid rgba(212, 155, 56, 0.35);
+      border-radius: 10px;
+      padding: 9px 12px;
+      flex-wrap: wrap;
+    }
+    .thesis-preview {
+      flex: 1;
+      min-width: 240px;
+      font-size: clamp(14px, 1.6vw, 17px);
+      line-height: 1.38;
+      color: #f8f1df;
+    }
+    .thesis-preview .preview-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--brass-bright);
+      margin-right: 8px;
+    }
+    .thesis-preview .placeholder {
+      color: rgba(196, 211, 232, 0.6);
+      font-style: italic;
+    }
+
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Stress-Test Checklist & Diagnostic Banner */
+    .checklist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .checklist-gauges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .check-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(12, 22, 38, 0.9);
+      border: 1.5px solid rgba(154, 178, 212, 0.35);
+      color: #b7cae6;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .check-pill .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #5b6e8c;
+      display: inline-block;
+    }
+    .check-pill.pass {
+      border-color: var(--emerald);
+      color: #a9f5d2;
+      background: rgba(24, 68, 52, 0.72);
+      box-shadow: 0 0 12px rgba(46, 184, 125, 0.35);
+    }
+    .check-pill.pass .dot {
+      background: #4ef0a8;
+      box-shadow: 0 0 8px #4ef0a8;
+    }
+    .check-pill.fail {
+      border-color: var(--crimson-glow);
+      color: #ffc2c2;
+      background: rgba(94, 24, 30, 0.78);
+      box-shadow: 0 0 12px rgba(255, 96, 96, 0.45);
+    }
+    .check-pill.fail .dot {
+      background: #ff6b6b;
+      box-shadow: 0 0 8px #ff6b6b;
+    }
+
+    .diagnostic-banner {
+      flex: 1;
+      min-width: 240px;
+      font-size: 14px;
+      line-height: 1.3;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(212, 155, 56, 0.14);
+      border: 1px solid rgba(212, 155, 56, 0.45);
+      color: #fae6b8;
+    }
+    .diagnostic-banner.error {
+      background: rgba(173, 41, 49, 0.28);
+      border-color: var(--crimson-glow);
+      color: #ffd7d7;
+      font-weight: 700;
+    }
+    .diagnostic-banner.success {
+      background: rgba(34, 130, 88, 0.28);
+      border-color: #46e09c;
+      color: #c7fae1;
+      font-weight: 700;
+    }
+
+    /* Chisel Polish Panel (replaces tray when thesis passes stress-test) */
+    .chisel-panel {
+      flex: 1;
+      min-height: 0;
+      background: linear-gradient(165deg, rgba(247, 239, 221, 0.96), rgba(235, 221, 191, 0.96));
+      color: var(--ink-dark);
+      border: 2.5px solid var(--brass);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+    .chisel-panel.hidden {
+      display: none;
+    }
+    .chisel-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .chisel-tool-img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      transform: rotate(35deg);
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.28));
+      flex-shrink: 0;
+    }
+    .chisel-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--brass-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .chisel-subtitle {
+      font-size: 15px;
+      color: #364154;
+    }
+    .chisel-sentence {
+      font-size: clamp(17px, 2.2vw, 22px);
+      line-height: 1.5;
+      color: #162033;
+      background: #fffaf0;
+      border: 1.5px solid var(--parchment-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .clunky-target {
+      display: inline;
+      background: linear-gradient(180deg, #ffe299, #f5c35b);
+      color: #4f2600;
+      border-bottom: 3px dashed #b35a00;
+      border-radius: 5px;
+      padding: 1px 6px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: filter 0.15s ease, transform 0.15s ease;
+    }
+    .clunky-target:hover {
+      filter: brightness(1.06);
+    }
+    .polished-span {
+      display: inline;
+      background: rgba(46, 184, 125, 0.22);
+      color: #0e5938;
+      border-bottom: 2px solid #2eb87d;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-weight: 700;
+    }
+    .chisel-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Candidate Phrase Tray */
+    .tray-panel {
+      flex: 1;
+      min-height: 0;
+      background: rgba(13, 23, 40, 0.84);
+      border: 1.5px solid rgba(212, 155, 56, 0.45);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .tray-panel.hidden {
+      display: none;
+    }
+    .tray-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .tray-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--brass-bright);
+    }
+    .tray-hint {
+      font-size: 13px;
+      color: #b7cbe6;
+    }
+    .tray-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 9px;
+      overflow-y: auto;
+      padding-right: 4px;
+      align-content: start;
+    }
+
+    .phrase-tile {
+      background: linear-gradient(165deg, #faf3e3, #eee0c2);
+      color: var(--ink-dark);
+      border: 2px solid #c9ab72;
+      border-left: 6px solid var(--brass);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .phrase-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 16px rgba(0, 0, 0, 0.38);
+      border-color: var(--brass-bright);
+    }
+    .phrase-tile.dragging-source {
+      opacity: 0.35;
+    }
+    .phrase-tile[data-kind="topic"] { border-left-color: var(--topic-accent); }
+    .phrase-tile[data-kind="claim"] { border-left-color: var(--claim-accent); }
+    .phrase-tile[data-kind="reasoning"] { border-left-color: var(--reason-accent); }
+
+    .tile-meta {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6b5836;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tile-text {
+      font-size: clamp(13.5px, 1.4vw, 15px);
+      line-height: 1.32;
+      font-weight: 700;
+      color: #162033;
+      overflow-wrap: break-word;
+    }
+
+    /* Floating drag ghost */
+    .drag-ghost {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      width: 260px;
+      background: linear-gradient(165deg, #fff9ec, #f2e2be);
+      color: #162033;
+      border: 2.5px solid var(--brass-bright);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14.5px;
+      font-weight: 700;
+      transform: translate(-50%, -50%) rotate(-1.5deg);
+    }
+
+    /* ---------- SEALED OUTLINE MODAL & SUMMARY MODAL ---------- */
+    .outline-card {
+      width: min(700px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, #faf3e4, #eee0c0);
+      color: var(--ink-dark);
+      border: 3px solid var(--brass);
+      border-radius: 14px;
+      padding: 22px 26px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+    .outline-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .outline-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9e2929;
+    }
+    .outline-heading {
+      font-size: clamp(22px, 3vw, 30px);
+      font-weight: 700;
+      margin: 2px 0 0;
+      color: #162033;
+    }
+    .wax-seal-stamp {
+      width: 86px;
+      height: 86px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(120, 20, 20, 0.45));
+      flex-shrink: 0;
+    }
+    .sealed-thesis-box {
+      background: #172640;
+      color: #fff8e8;
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 12px 15px;
+      font-size: clamp(15px, 1.8vw, 18px);
+      line-height: 1.42;
+      margin-bottom: 14px;
+    }
+    .outline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .outline-item {
+      background: rgba(255, 252, 245, 0.85);
+      border: 1px solid var(--parchment-border);
+      border-left: 4px solid var(--reason-accent);
+      border-radius: 8px;
+      padding: 9px 12px;
+    }
+    .outline-item-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #1c5942;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .outline-item-desc {
+      font-size: 14.5px;
+      color: #243044;
+      line-height: 1.35;
+    }
+    .score-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .score-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: #efe2c4;
+      border: 1px solid #c7ab73;
+      color: #2c2414;
+    }
+    .outline-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Help Modal */
+    .help-card {
+      width: min(540px, 92vw);
+      background: #faf3e4;
+      color: var(--ink-dark);
+      border: 2.5px solid var(--brass);
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .help-card h2 {
+      margin: 0 0 10px;
+      font-size: 22px;
+    }
+    .help-card ul {
+      margin: 0 0 16px;
+      padding-left: 20px;
+      line-height: 1.48;
+      font-size: 15px;
+    }
+
+    /* Responsive adjustments for compact mobile landscape (844x390) & narrow screens */
+    @media (max-height: 520px) {
+      #app-root {
+        padding:
+          calc(5px + var(--safe-top))
+          calc(8px + var(--safe-right))
+          calc(5px + var(--safe-bottom))
+          calc(8px + var(--safe-left));
+      }
+      .workbench {
+        gap: 5px;
+        overflow-y: auto;
+      }
+      .hud-bar { padding: 4px 10px; gap: 8px; }
+      .blueprint-badge { padding: 3px 7px; font-size: 11px; }
+      .prompt-label { display: none; }
+      .prompt-text { font-size: 13px; margin-top: 0; }
+      .stat-pill { padding: 4px 8px; font-size: 11.5px; }
+      .icon-btn { width: 34px; height: 34px; font-size: 13px; }
+      .forge-stage { padding: 6px 8px; gap: 5px; }
+      .beam-slots { gap: 6px; }
+      .lock-slot { min-height: 46px; padding: 5px 8px; }
+      .slot-header { margin-bottom: 2px; }
+      .slot-body { font-size: 12px; line-height: 1.2; }
+      .slot-remove-hint { display: none; }
+      .beam-controls-row { padding: 4px 8px; gap: 6px; }
+      .thesis-preview { font-size: 12px; line-height: 1.25; }
+      .checklist-row { gap: 6px; }
+      .check-pill { padding: 3px 8px; font-size: 11px; }
+      .diagnostic-banner { padding: 4px 8px; font-size: 12px; line-height: 1.2; }
+      .tray-panel { padding: 6px 8px; gap: 4px; min-height: 118px; }
+      .tray-title { font-size: 11px; }
+      .tray-hint { font-size: 11.5px; }
+      .tray-grid { grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 6px; }
+      .phrase-tile { padding: 6px 8px; gap: 2px; }
+      .tile-meta { font-size: 9.5px; }
+      .tile-text { font-size: 12px; line-height: 1.24; }
+      .btn-primary { padding: 6px 14px; font-size: 12px; min-height: 34px; }
+      .btn-secondary { padding: 6px 10px; font-size: 11.5px; min-height: 34px; }
+      .title-card { padding: 14px 20px; }
+      .title-crest-img { width: 44px; height: 44px; }
+      .title-subtitle { margin-bottom: 8px; font-size: 13.5px; }
+      .title-pillars { margin-bottom: 10px; }
+    }
+
+    @media (max-width: 720px) {
+      .beam-slots {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .lock-slot { min-height: 56px; }
+      .hud-bar { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="forge-canvas"></canvas>
+
+  <div id="app-root">
+    <!-- Active Workbench -->
+    <main id="workbench" class="workbench hidden">
+      <header class="hud-bar interactive">
+        <div class="hud-left">
+          <div id="hud-level" class="blueprint-badge">BLUEPRINT 1 / 6</div>
+          <div class="prompt-wrap">
+            <div id="hud-topic-tag" class="prompt-label">ESSAY PROMPT</div>
+            <div id="hud-prompt" class="prompt-text">Loading blueprint...</div>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div class="stat-pill">SCORE <strong id="hud-score">0</strong></div>
+          <div class="stat-pill">STREAK <strong id="hud-streak">0</strong></div>
+          <button id="btn-mute" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+          <button id="btn-help" class="icon-btn" title="How to Play" aria-label="How to Play">?</button>
+        </div>
+      </header>
+
+      <section id="forge-stage" class="forge-stage interactive">
+        <div class="beam-slots" id="beam-slots">
+          <div class="lock-slot" data-slot="topic" id="slot-topic" tabindex="0" role="button" aria-label="Topic slot">
+            <div class="slot-header">
+              <span class="slot-tag">1. TOPIC</span>
+              <img src="assets/sprites/lock_crest.png" class="slot-lock-icon" alt="">
+            </div>
+            <div class="slot-body" id="slot-topic-text">Drop or click a Topic tile...</div>
+            <div class="slot-remove-hint" id="slot-topic-hint"></div>
+          </div>
+
+          <div class="lock-slot" data-slot="claim" id="slot-claim" tabindex="0" role="button" aria-label="Claim slot">
+            <div class="slot-header">
+              <span class="slot-tag">2. CLAIM</span>
+              <img src="assets/sprites/lock_crest.png" class="slot-lock-icon" alt="">
+            </div>
+            <div class="slot-body" id="slot-claim-text">Drop or click a Claim tile...</div>
+            <div class="slot-remove-hint" id="slot-claim-hint"></div>
+          </div>
+
+          <div class="lock-slot" data-slot="reasoning" id="slot-reasoning" tabindex="0" role="button" aria-label="Line of Reasoning slot">
+            <div class="slot-header">
+              <span class="slot-tag">3. LINE OF REASONING</span>
+              <img src="assets/sprites/lock_crest.png" class="slot-lock-icon" alt="">
+            </div>
+            <div class="slot-body" id="slot-reasoning-text">Drop or click a Reasoning tile...</div>
+            <div class="slot-remove-hint" id="slot-reasoning-hint"></div>
+          </div>
+        </div>
+
+        <div class="beam-controls-row">
+          <div class="thesis-preview" id="thesis-preview">
+            <span class="preview-label">THESIS BEAM:</span>
+            <span class="placeholder">Snap Topic + Claim + Line of Reasoning into the 3 locks above.</span>
+          </div>
+          <div class="action-buttons">
+            <button id="btn-clear" class="btn-secondary">Clear</button>
+            <button id="btn-stress-test" class="btn-primary" disabled>Stress-Test</button>
+          </div>
+        </div>
+
+        <div class="checklist-row">
+          <div class="checklist-gauges">
+            <div class="check-pill" id="check-debatable"><span class="dot"></span>Debatable?</div>
+            <div class="check-pill" id="check-specific"><span class="dot"></span>Specific?</div>
+            <div class="check-pill" id="check-provable"><span class="dot"></span>Provable?</div>
+          </div>
+          <div class="diagnostic-banner" id="diagnostic-banner">
+            Avoid bare facts, announcements ("In this essay I will..."), and vague claims.
+          </div>
+        </div>
+      </section>
+
+      <!-- Candidate Phrase Tray -->
+      <section id="tray-panel" class="tray-panel interactive">
+        <div class="tray-header">
+          <span class="tray-title">DRAFTING TRAY — PHRASE TILES</span>
+          <span class="tray-hint" id="tray-hint">Drag a tile into a lock slot, or click a tile to snap it in.</span>
+        </div>
+        <div class="tray-grid" id="tray-grid"></div>
+      </section>
+
+      <!-- Refining Chisel Panel -->
+      <section id="chisel-panel" class="chisel-panel interactive hidden">
+        <div class="chisel-header">
+          <img src="assets/sprites/chisel.png" class="chisel-tool-img" alt="Refining Chisel">
+          <div>
+            <div class="chisel-title">REFINING CHISEL — BONUS POLISH (+150)</div>
+            <div class="chisel-subtitle" id="chisel-subtitle">
+              Your thesis passed! Click the highlighted clunky phrasing below to chisel it razor-sharp.
+            </div>
+          </div>
+        </div>
+        <div class="chisel-sentence" id="chisel-sentence"></div>
+        <div class="chisel-actions">
+          <button id="btn-chisel-trim" class="btn-primary">Chisel Clunky Phrasing (+150)</button>
+          <button id="btn-stamp-seal" class="btn-secondary">Stamp Blueprint Seal →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-crest-row">
+        <img src="assets/sprites/lock_crest.png" class="title-crest-img" alt="Thesis Lock">
+        <img src="assets/sprites/wax_seal.png" class="title-crest-img" alt="Wax Seal">
+        <img src="assets/sprites/chisel.png" class="title-crest-img" alt="Refining Chisel">
+      </div>
+      <div class="title-kicker">GRADES 6–8 ELA WORKSHOP</div>
+      <h1 class="title-heading">Thesis Statement Forge</h1>
+      <p class="title-subtitle">
+        Snap <strong>Topic + Claim + Line of Reasoning</strong> into glowing blueprint locks, stress-test against weak drafts, chisel clunky phrasing, and seal your essay outline.
+      </p>
+      <div class="title-pillars">
+        <span class="pillar-chip topic">1. TOPIC</span>
+        <span class="pillar-chip claim">2. DEBATABLE CLAIM</span>
+        <span class="pillar-chip reason">3. LINE OF REASONING</span>
+      </div>
+      <button id="btn-start" class="btn-primary">Enter the Forge</button>
+      <div id="title-best" class="title-best"></div>
+    </div>
+  </div>
+
+  <!-- Sealed Blueprint Outline Modal -->
+  <div id="outline-overlay" class="overlay-screen hidden">
+    <div class="outline-card">
+      <div class="outline-top">
+        <div>
+          <div class="outline-kicker">BLUEPRINT SEALED &amp; OUTLINE UNLOCKED</div>
+          <h2 class="outline-heading" id="outline-heading">Renewable Energy in Schools</h2>
+        </div>
+        <img src="assets/sprites/wax_seal.png" id="wax-seal-img" class="wax-seal-stamp" alt="Wax Seal">
+      </div>
+      <div class="sealed-thesis-box" id="sealed-thesis-box"></div>
+      <div class="outline-list" id="outline-list"></div>
+      <div class="score-breakdown" id="score-breakdown"></div>
+      <div class="outline-footer">
+        <button id="btn-next-blueprint" class="btn-primary">Next Blueprint →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Master Smith Summary Modal (Game Over / Victory) -->
+  <div id="summary-overlay" class="overlay-screen hidden">
+    <div class="outline-card">
+      <div class="outline-top">
+        <div>
+          <div class="outline-kicker">ALL BLUEPRINTS FORGED</div>
+          <h2 class="outline-heading" id="summary-rank">Master Essay Smith</h2>
+        </div>
+        <img src="assets/sprites/wax_seal.png" class="wax-seal-stamp" alt="Master Wax Seal">
+      </div>
+      <div class="score-breakdown" id="summary-stats"></div>
+      <div class="outline-list" id="summary-theses"></div>
+      <div class="outline-footer">
+        <button id="btn-play-again" class="btn-primary">Forge Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Help Modal -->
+  <div id="help-overlay" class="overlay-screen hidden">
+    <div class="help-card">
+      <h2>How to Forge a Strong Thesis</h2>
+      <ul>
+        <li><strong>Topic:</strong> Names the specific subject—never announce ("In this essay I will...").</li>
+        <li><strong>Claim:</strong> Takes a clear, <em>debatable</em> position—not a bare fact everyone already agrees on, and not vague words like "very good."</li>
+        <li><strong>Line of Reasoning:</strong> Gives concrete, <em>provable</em> reasons that map out your essay's body paragraphs.</li>
+        <li><strong>Refining Chisel:</strong> After passing the Stress-Test, click the highlighted wordy phrase to trim it for a +150 bonus!</li>
+      </ul>
+      <div style="text-align: right;">
+        <button id="btn-close-help" class="btn-primary">Back to Forge</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

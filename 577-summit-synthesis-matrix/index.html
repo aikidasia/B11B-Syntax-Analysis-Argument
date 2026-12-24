@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Summit Synthesis Matrix</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="desk-canvas" aria-label="Diplomatic summit desk backdrop"></canvas>
+
+  <div id="app-layer">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar hidden" id="hud-bar">
+      <div class="hud-left">
+        <div class="hud-brand">
+          <img src="assets/sprites/ratified_seal.png" alt="Summit Seal">
+          <span>Summit Synthesis Matrix</span>
+        </div>
+        <nav class="summit-tabs" id="summit-tabs" aria-label="Debate Topics"></nav>
+        <div class="hud-topic-title" id="hud-topic-title">Future of the Food Supply</div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-pill emerald" id="hud-progress-pill">
+          <span class="label">Sorted</span>
+          <span id="hud-progress-val">0/6</span>
+        </div>
+        <div class="hud-pill" id="hud-score-pill">
+          <span class="label">Score</span>
+          <span id="hud-score-val">0</span>
+        </div>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">Sound On</button>
+      </div>
+    </header>
+
+    <!-- Main Editorial Summit Workspace -->
+    <main class="workspace hidden" id="workspace">
+      <!-- Twin Op-Ed Columns -->
+      <section class="oped-grid" id="oped-grid" aria-label="Dual Op-Ed Passages">
+        <article class="oped-card author-a" id="oped-a"></article>
+        <article class="oped-card author-b" id="oped-b"></article>
+      </section>
+
+      <!-- Lower Synthesis Panel (Venn Tray OR Shared Statistic Challenge) -->
+      <section class="synthesis-panel" id="synthesis-panel">
+        <!-- Sorting Phase -->
+        <div class="venn-stage" id="venn-stage">
+          <svg class="venn-svg-bg" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <radialGradient id="glowA" cx="34%" cy="50%" r="42%">
+                <stop offset="0%" stop-color="#3a89c9" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="#3a89c9" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="glowB" cx="66%" cy="50%" r="42%">
+                <stop offset="0%" stop-color="#d45269" stop-opacity="0.28" />
+                <stop offset="100%" stop-color="#d45269" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="glowMid" cx="50%" cy="50%" r="28%">
+                <stop offset="0%" stop-color="#2ecc71" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="#2ecc71" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <ellipse cx="340" cy="150" rx="285" ry="138" fill="url(#glowA)" stroke="rgba(122,190,238,0.34)" stroke-width="2" />
+            <ellipse cx="660" cy="150" rx="285" ry="138" fill="url(#glowB)" stroke="rgba(232,126,146,0.34)" stroke-width="2" />
+            <ellipse cx="500" cy="150" rx="145" ry="125" fill="url(#glowMid)" />
+          </svg>
+
+          <div class="drop-zone" data-zone="authorA" id="zone-authorA" role="button" tabindex="0" aria-label="Author A Only drop zone">
+            <div class="zone-header">
+              <div>
+                <div class="zone-title" id="zone-title-a">Author A Only</div>
+                <div class="zone-subtitle" id="zone-sub-a">Unique stance &amp; evidence</div>
+              </div>
+              <span class="zone-count" id="zone-count-a">0/2</span>
+            </div>
+            <div class="zone-slots" id="slots-authorA">
+              <div class="zone-placeholder">Drag or place Author A claims here</div>
+            </div>
+          </div>
+
+          <div class="drop-zone" data-zone="shared" id="zone-shared" role="button" tabindex="0" aria-label="Shared Ground drop zone">
+            <div class="zone-header">
+              <div>
+                <div class="zone-title">Shared Ground</div>
+                <div class="zone-subtitle">Both authors agree</div>
+              </div>
+              <span class="zone-count" id="zone-count-shared">0/2</span>
+            </div>
+            <div class="zone-slots" id="slots-shared">
+              <div class="zone-placeholder">Drag or place points of agreement here</div>
+            </div>
+          </div>
+
+          <div class="drop-zone" data-zone="authorB" id="zone-authorB" role="button" tabindex="0" aria-label="Author B Only drop zone">
+            <div class="zone-header">
+              <div>
+                <div class="zone-title" id="zone-title-b">Author B Only</div>
+                <div class="zone-subtitle" id="zone-sub-b">Unique stance &amp; evidence</div>
+              </div>
+              <span class="zone-count" id="zone-count-b">0/2</span>
+            </div>
+            <div class="zone-slots" id="slots-authorB">
+              <div class="zone-placeholder">Drag or place Author B claims here</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="feedback-strip" id="feedback-strip">
+          <span id="feedback-text">Drag any statement token into the Venn tray, or click a token and click a zone.</span>
+          <span class="feedback-shortcut" id="feedback-shortcut">Keys 1 / 2 / 3 place selected token</span>
+        </div>
+
+        <div class="token-tray" id="token-tray" aria-label="Statement Tokens"></div>
+
+        <!-- Shared Statistic Challenge Phase (hidden during sorting) -->
+        <div class="stat-challenge-card hidden" id="stat-challenge-card"></div>
+      </section>
+    </main>
+
+    <!-- Title Overlay -->
+    <div class="overlay-backdrop" id="title-overlay">
+      <div class="parchment-modal">
+        <img class="title-crest" src="assets/sprites/ratified_seal.png" alt="Diplomatic Wax Seal">
+        <div class="modal-kicker">Policy Summit Editorial Table</div>
+        <h1 class="modal-title">Summit Synthesis Matrix</h1>
+        <p class="modal-lead">
+          Step to the moderator’s desk. Read two rival op-eds side by side, map exact claims and shared ground on the Venn tray, and explain why both authors read the same statistic differently to ratify each treaty.
+        </p>
+        <div class="steps-row">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <div class="step-title">Compare Op-Eds</div>
+            <div class="step-desc">Spot unique arguments, shared premises, and highlighted data.</div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <div class="step-title">Sort the Matrix</div>
+            <div class="step-desc">Drag or click tokens into Author A, Shared Ground, or Author B.</div>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <div class="step-title">Ratify Treaties</div>
+            <div class="step-desc">Decode the shared statistic to seal all 3 summit accords.</div>
+          </div>
+        </div>
+        <button class="primary-cta" id="btn-start" type="button">Begin Summit</button>
+        <div class="modal-subnote" id="title-best-note">3 Policy Summits · Drag-and-Drop or Click-to-Place</div>
+      </div>
+    </div>
+
+    <!-- Treaty Ratified Overlay -->
+    <div class="overlay-backdrop hidden" id="ratify-overlay">
+      <div class="parchment-modal">
+        <div class="modal-kicker" id="ratify-summit-num">SUMMIT I COMPLETE</div>
+        <h2 class="modal-title" id="ratify-treaty-name">Accord on Resilient Harvests</h2>
+        <div class="ratify-visual">
+          <img class="ratify-seal-img" src="assets/sprites/ratified_seal.png" alt="Ratified Emerald Wax Seal">
+          <img class="ratify-stamp-tool" src="assets/sprites/desk_stamp.png" alt="Wooden Desk Stamp">
+          <div class="ratified-ink-ribbon">TREATY RATIFIED</div>
+        </div>
+        <p class="modal-lead" id="ratify-summary-line"></p>
+        <div class="treaty-clause-box" id="ratify-clause-box"></div>
+        <button class="primary-cta" id="btn-next-summit" type="button">Next Summit →</button>
+      </div>
+    </div>
+
+    <!-- Summit Completion Summary (gameover) Overlay -->
+    <div class="overlay-backdrop hidden" id="summary-overlay">
+      <div class="parchment-modal">
+        <img class="title-crest" src="assets/sprites/ratified_seal.png" alt="Grand Summit Seal">
+        <div class="modal-kicker">All Summits Adjourned</div>
+        <h2 class="modal-title">Summit Synthesis Complete</h2>
+        <p class="modal-lead">
+          Outstanding moderation! You synthesized every rival perspective, reconciled each shared statistic, and ratified all three policy accords.
+        </p>
+        <div class="summary-stats-grid">
+          <div class="summary-stat">
+            <div class="summary-stat-val" id="sum-score">0</div>
+            <div class="summary-stat-lbl">Summit Score</div>
+          </div>
+          <div class="summary-stat">
+            <div class="summary-stat-val" id="sum-accuracy">100%</div>
+            <div class="summary-stat-lbl">Synthesis Accuracy</div>
+          </div>
+          <div class="summary-stat">
+            <div class="summary-stat-val" id="sum-best">0</div>
+            <div class="summary-stat-lbl">Best Score</div>
+          </div>
+        </div>
+        <div class="treaty-list" id="sum-treaty-list"></div>
+        <button class="primary-cta" id="btn-replay" type="button">New Summit Session</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
