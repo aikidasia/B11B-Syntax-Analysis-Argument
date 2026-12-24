@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Corkboard Chronology — Mystery Narrative Analyst</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #140d09;
+      --panel-bg: rgba(20, 13, 9, 0.88);
+      --panel-border: rgba(226, 174, 88, 0.34);
+      --amber: #f0b649;
+      --amber-bright: #ffd982;
+      --crimson: #d94b3d;
+      --emerald: #67d894;
+      --paper: #f3e7cf;
+      --paper-edge: #d8c29b;
+      --ink: #22160f;
+      --ink-muted: #5a4232;
+      --cream: #f8ecd5;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--cream);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #board-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #yarn-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Main interactive overlay */
+    #app-shell {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      pointer-events: none;
+      gap: 6px;
+    }
+
+    /* Top HUD Header */
+    #hud-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      flex-wrap: wrap;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .case-tabs {
+      display: flex;
+      gap: 5px;
+    }
+
+    .case-tab {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(240, 182, 73, 0.3);
+      background: rgba(45, 29, 19, 0.72);
+      color: #d8c29b;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      min-height: 34px;
+      white-space: nowrap;
+    }
+
+    .case-tab:hover:not(:disabled) {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    .case-tab.active {
+      background: linear-gradient(180deg, rgba(240, 182, 73, 0.28), rgba(182, 118, 30, 0.34));
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      box-shadow: 0 0 12px rgba(240, 182, 73, 0.25);
+    }
+
+    .case-tab.solved::after {
+      content: ' ✓';
+      color: var(--emerald);
+    }
+
+    .case-tab:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .case-heading {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .case-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cream);
+      line-height: 1.1;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    .case-sub {
+      font-size: 12px;
+      color: #cbb592;
+      line-height: 1.2;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pin-meter {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: rgba(34, 22, 14, 0.9);
+      border: 1px solid rgba(240, 182, 73, 0.4);
+      border-radius: 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--amber-bright);
+    }
+
+    .pin-meter img {
+      width: 14px;
+      height: 22px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6));
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(240, 182, 73, 0.42);
+      background: rgba(45, 29, 19, 0.86);
+      color: var(--cream);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--amber-bright);
+      background: rgba(68, 43, 27, 0.92);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn img {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+    }
+
+    .hud-btn.active-tool {
+      background: linear-gradient(180deg, rgba(240, 182, 73, 0.38), rgba(168, 108, 24, 0.48));
+      border-color: var(--amber-bright);
+      color: #fff6dc;
+      box-shadow: 0 0 14px rgba(240, 182, 73, 0.45);
+    }
+
+    .hud-btn.primary-btn {
+      background: linear-gradient(180deg, #e5a83e, #b8731e);
+      border-color: #ffe09c;
+      color: #1c1008;
+      font-weight: 700;
+      box-shadow: 0 3px 12px rgba(229, 168, 62, 0.35);
+    }
+
+    .hud-btn.primary-btn:hover {
+      background: linear-gradient(180deg, #f5be59, #c98026);
+    }
+
+    /* Status / Hint Banner */
+    #status-strip {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 14px;
+      background: rgba(22, 14, 9, 0.82);
+      border: 1px solid rgba(240, 182, 73, 0.22);
+      border-radius: 8px;
+      font-size: 13px;
+      color: #e9d7b8;
+      min-height: 34px;
+    }
+
+    #status-strip.status-ok {
+      border-color: rgba(103, 216, 148, 0.55);
+      background: rgba(16, 36, 24, 0.86);
+      color: #d6f7e3;
+    }
+
+    #status-strip.status-warn {
+      border-color: rgba(242, 140, 68, 0.65);
+      background: rgba(44, 21, 13, 0.88);
+      color: #ffd8b8;
+    }
+
+    #status-text {
+      flex: 1;
+      line-height: 1.25;
+    }
+
+    .legend-pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #d6c09d;
+      white-space: nowrap;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Main Dual-Track Board Area */
+    #corkboard-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      padding: 4px 2px;
+      pointer-events: none;
+    }
+
+    .rail-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .rail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .rail-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px;
+      background: rgba(19, 12, 8, 0.84);
+      border: 1px solid rgba(240, 182, 73, 0.34);
+      border-radius: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      color: var(--amber-bright);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .rail-label.bottom-rail-label {
+      border-color: rgba(217, 75, 61, 0.45);
+      color: #f6b3aa;
+    }
+
+    .rail-cards {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(156px, 1fr);
+      gap: 10px;
+      overflow-x: auto;
+      padding: 12px 4px 6px 4px;
+      pointer-events: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(240, 182, 73, 0.4) transparent;
+    }
+
+    #narrative-rail {
+      padding-top: 30px;
+    }
+
+    /* Index Card */
+    .story-card {
+      position: relative;
+      background: linear-gradient(175deg, #f7ecd6 0%, #ede0c4 100%);
+      color: var(--ink);
+      border: 1px solid #c6ad82;
+      border-radius: 6px;
+      padding: 16px 10px 10px 10px;
+      box-shadow: 0 7px 18px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 132px;
+      touch-action: manipulation;
+    }
+
+    /* Subtle ruled index-card line */
+    .story-card::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 32px;
+      height: 1px;
+      background: rgba(186, 84, 68, 0.28);
+      pointer-events: none;
+    }
+
+    .story-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.62), 0 0 0 2px rgba(240, 182, 73, 0.6);
+    }
+
+    .story-card.is-flashback {
+      background: linear-gradient(175deg, #f4e3d4 0%, #e8ccb8 100%);
+      border-color: #c27c6a;
+    }
+
+    .story-card.is-selected {
+      box-shadow: 0 0 0 3px var(--amber-bright), 0 10px 26px rgba(240, 182, 73, 0.45);
+      transform: translateY(-3px);
+    }
+
+    .story-card.is-valid-target {
+      box-shadow: 0 0 0 2px rgba(255, 217, 130, 0.72), 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-pin-anchor {
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .card-pin-socket {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #5b4331, #1e130c);
+      border: 1.5px solid rgba(240, 182, 73, 0.6);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .card-pin-img {
+      width: 20px;
+      height: 30px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6));
+      transform: translateY(-3px);
+    }
+
+    .card-code {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #7c4d24;
+      letter-spacing: 0.04em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .story-card.is-flashback .card-code {
+      color: #9e2d24;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.18;
+      margin-top: 2px;
+    }
+
+    .card-summary {
+      font-size: 12px;
+      line-height: 1.32;
+      color: #362519;
+      margin: 0;
+    }
+
+    .card-pacing-reveal {
+      margin-top: auto;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(29, 19, 12, 0.9);
+      color: var(--amber-bright);
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      line-height: 1.25;
+      display: none;
+      border: 1px solid rgba(240, 182, 73, 0.45);
+    }
+
+    body.lens-active .card-pacing-reveal {
+      display: block;
+    }
+
+    /* Middle channel spacer (leaves clear room for yarn & tension waveform) */
+    #mid-channel {
+      flex: 1;
+      min-height: 54px;
+      position: relative;
+      pointer-events: none;
+    }
+
+    /* Clickable Link Badges rendered over yarn midpoints */
+    #link-badges-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .yarn-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      background: rgba(22, 14, 9, 0.94);
+      color: var(--cream);
+      border: 1px solid var(--amber);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .yarn-badge:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    .yarn-badge.kind-flashback {
+      border-color: var(--crimson);
+      color: #ffd3ce;
+    }
+
+    .yarn-badge.status-verified {
+      border-color: var(--emerald);
+      color: #c7f9db;
+      background: rgba(14, 34, 22, 0.95);
+    }
+
+    .yarn-badge.status-warn {
+      border-color: #f59e42;
+      color: #ffe0b8;
+      background: rgba(46, 20, 12, 0.95);
+    }
+
+    .yarn-badge .unpin-x {
+      font-weight: 700;
+      opacity: 0.78;
+      margin-left: 2px;
+    }
+
+    /* Detective Notes Drawer */
+    #notes-drawer {
+      position: fixed;
+      top: 66px;
+      right: calc(14px + var(--safe-right));
+      width: min(320px, 88vw);
+      max-height: calc(100dvh - 110px);
+      overflow-y: auto;
+      z-index: 12;
+      background: rgba(22, 15, 10, 0.95);
+      border: 1px solid rgba(240, 182, 73, 0.45);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #notes-drawer.open {
+      display: flex;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(240, 182, 73, 0.25);
+      padding-bottom: 6px;
+    }
+
+    .drawer-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--amber-bright);
+    }
+
+    .sticky-note {
+      background: linear-gradient(170deg, #f8e5a7 0%, #ebd081 100%);
+      color: #24170c;
+      padding: 10px 12px;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      border-left: 4px solid #b56c1a;
+    }
+
+    .sticky-note h4 {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .sticky-note p {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+
+    .empty-notes {
+      font-size: 13px;
+      color: #bba485;
+      line-height: 1.4;
+      margin: 4px 0;
+    }
+
+    /* Modals (Author's Purpose, How to Play, Case Complete) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(10, 6, 4, 0.72);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .dossier-modal {
+      width: min(500px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #241710 0%, #19100b 100%);
+      border: 1.5px solid rgba(240, 182, 73, 0.55);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.8);
+      color: var(--cream);
+    }
+
+    .modal-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0 0 8px 0;
+      font-size: 22px;
+      line-height: 1.2;
+      color: var(--cream);
+    }
+
+    .modal-desc {
+      margin: 0 0 14px 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #d9c4a3;
+    }
+
+    .purpose-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .purpose-option-btn {
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(240, 182, 73, 0.35);
+      background: rgba(45, 29, 19, 0.85);
+      color: var(--cream);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14.5px;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .purpose-option-btn:hover {
+      border-color: var(--amber-bright);
+      background: rgba(74, 47, 28, 0.95);
+      transform: translateX(2px);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* Title Screen Overlay over Live Animated Corkboard */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(28, 17, 10, 0.45), rgba(10, 6, 4, 0.86));
+      transition: opacity 0.28s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    body.on-title #app-shell,
+    body.on-title #link-badges-layer {
+      display: none;
+    }
+
+    .title-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(175deg, rgba(29, 19, 13, 0.94), rgba(18, 11, 7, 0.96));
+      border: 1.5px solid rgba(240, 182, 73, 0.52);
+      border-radius: 14px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82);
+    }
+
+    .title-seal {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    }
+
+    .title-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      margin: 0 0 8px 0;
+      font-size: clamp(26px, 5vw, 44px);
+      line-height: 1.06;
+      color: #fff3da;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .title-lead {
+      margin: 0 auto 16px auto;
+      max-width: 440px;
+      font-size: 14.5px;
+      line-height: 1.4;
+      color: #dec9a8;
+    }
+
+    .title-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 28px;
+      min-height: 46px;
+      border-radius: 10px;
+      border: 1.5px solid #ffe4a8;
+      background: linear-gradient(180deg, #ebb047, #b56f1c);
+      color: #1c1008;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(235, 176, 71, 0.35);
+      transition: transform 0.14s ease, box-shadow 0.16s ease;
+    }
+
+    .title-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(235, 176, 71, 0.5);
+    }
+
+    /* Case Complete Dossier */
+    .seal-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .seal-header img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    }
+
+    /* Compact mobile landscape / narrow viewport adjustments */
+    @media (max-height: 520px), (max-width: 860px) {
+      #app-shell {
+        padding: 4px 8px;
+        gap: 3px;
+      }
+      #hud-bar {
+        padding: 4px 8px;
+        gap: 5px;
+        flex-wrap: nowrap;
+      }
+      .case-heading {
+        display: none;
+      }
+      .case-tab {
+        padding: 3px 7px;
+        font-size: 10px;
+        min-height: 26px;
+      }
+      .pin-meter {
+        padding: 3px 7px;
+        font-size: 10px;
+      }
+      .pin-meter img {
+        width: 11px;
+        height: 16px;
+      }
+      .hud-btn {
+        padding: 3px 7px;
+        min-height: 26px;
+        font-size: 10px;
+      }
+      .hud-btn img {
+        width: 14px;
+        height: 14px;
+      }
+      #status-strip {
+        padding: 2px 8px;
+        min-height: 22px;
+        font-size: 10.5px;
+      }
+      #status-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .rail-section {
+        gap: 2px;
+      }
+      .rail-label {
+        font-size: 9px;
+        padding: 2px 6px;
+      }
+      .rail-cards {
+        padding: 10px 4px 2px 4px;
+        gap: 6px;
+        grid-auto-columns: minmax(140px, 1fr);
+      }
+      #narrative-rail {
+        padding-top: 14px;
+      }
+      .story-card {
+        min-height: 82px;
+        padding: 9px 6px 5px 6px;
+        gap: 2px;
+      }
+      .story-card::before {
+        top: 21px;
+      }
+      .card-code {
+        font-size: 8.5px;
+      }
+      .card-title {
+        font-size: 11px;
+      }
+      .card-summary {
+        font-size: 9.5px;
+        line-height: 1.18;
+      }
+      #mid-channel {
+        min-height: 14px;
+      }
+      .legend-pills {
+        display: none;
+      }
+      .title-card {
+        padding: 14px 20px;
+      }
+      .title-seal {
+        width: 44px;
+        height: 44px;
+      }
+      .title-lead {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="board-canvas"></canvas>
+  <canvas id="yarn-canvas"></canvas>
+
+  <!-- Clickable Yarn Badges -->
+  <div id="link-badges-layer"></div>
+
+  <!-- Main Board UI -->
+  <div id="app-shell">
+    <header id="hud-bar">
+      <div class="hud-left">
+        <div class="case-tabs" id="case-tabs"></div>
+        <div class="case-heading">
+          <div class="case-title" id="case-title">The Clockwork Conservatory</div>
+          <div class="case-sub" id="case-sub">A locked-room theft among brass orchids</div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pin-meter" title="Remaining amber clue pins">
+          <img src="assets/sprites/pin_amber.png" alt="Pin">
+          <span id="pin-count-text">4 / 4 PINS</span>
+        </div>
+        <button class="hud-btn" id="btn-lens" title="Toggle Magnifying Glass Pacing Audit (M)">
+          <img src="assets/sprites/magnifying_glass.png" alt="Lens">
+          <span id="lens-label">PACING LENS</span>
+        </button>
+        <button class="hud-btn" id="btn-notes" title="View unlocked Hidden Detective Notes">
+          <span id="notes-label">NOTES (0)</span>
+        </button>
+        <button class="hud-btn primary-btn" id="btn-audit">AUDIT CASE</button>
+        <button class="hud-btn" id="btn-help" title="How to Play">?</button>
+        <button class="hud-btn" id="btn-mute" title="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <div id="status-strip">
+      <span id="status-text">Select a card on the Top Rail to link a Foreshadowing clue to its payoff, or anchor a Flashback to the Bottom Rail.</span>
+      <div class="legend-pills">
+        <span><i class="legend-dot" style="background:#f0b649"></i>Foreshadow (Top→Top)</span>
+        <span><i class="legend-dot" style="background:#d94b3d"></i>Flashback (Top→Bottom)</span>
+      </div>
+    </div>
+
+    <main id="corkboard-stage">
+      <section class="rail-section" id="top-rail-section">
+        <div class="rail-header">
+          <div class="rail-label">TOP RAIL · NARRATIVE PRESENTATION ORDER (HOW THE AUTHOR TELLS IT)</div>
+        </div>
+        <div class="rail-cards" id="narrative-rail"></div>
+      </section>
+
+      <div id="mid-channel"></div>
+
+      <section class="rail-section" id="bottom-rail-section">
+        <div class="rail-header">
+          <div class="rail-label bottom-rail-label">BOTTOM RAIL · CHRONOLOGICAL STORY EVENTS (TRUE TIMELINE)</div>
+        </div>
+        <div class="rail-cards" id="chronological-rail"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden Detective Notes Drawer -->
+  <aside id="notes-drawer" aria-label="Hidden Detective Notes">
+    <div class="drawer-header">
+      <span class="drawer-title">HIDDEN DETECTIVE NOTES</span>
+      <button class="hud-btn" id="btn-close-notes" style="min-height:28px;padding:3px 8px;">CLOSE</button>
+    </div>
+    <div id="notes-list"></div>
+  </aside>
+
+  <!-- Author's Purpose Modal -->
+  <div class="modal-backdrop" id="purpose-modal">
+    <div class="dossier-modal">
+      <div class="modal-eyebrow" id="purpose-eyebrow">STRUCTURAL ANALYSIS</div>
+      <h2 class="modal-title" id="purpose-title">Why did the author place this here?</h2>
+      <p class="modal-desc" id="purpose-desc"></p>
+      <div class="purpose-options" id="purpose-options"></div>
+      <div class="modal-actions">
+        <button class="hud-btn" id="btn-cancel-purpose">CANCEL PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- How-To-Play Modal -->
+  <div class="modal-backdrop" id="help-modal">
+    <div class="dossier-modal">
+      <div class="modal-eyebrow">ANALYST FIELD GUIDE</div>
+      <h2 class="modal-title">Mapping Dual Mystery Timelines</h2>
+      <p class="modal-desc">
+        Every mystery novel runs on two clocks: the <strong>Narrative Order</strong> (Top Rail, how the author reveals scenes) and the <strong>Chronological Timeline</strong> (Bottom Rail, when events actually happened).
+      </p>
+      <p class="modal-desc">
+        <strong>1. Foreshadowing (Amber Yarn):</strong> Click or drag from an early clue card on the Top Rail to its later payoff card on the Top Rail.<br>
+        <strong>2. Flashbacks (Crimson Yarn):</strong> Click or drag a Flashback card on the Top Rail down to its true chronological slot on the Bottom Rail.<br>
+        <strong>3. Author's Purpose:</strong> Stamp why the author used that technique (e.g., building suspense at a cliffhanger or explaining motive).<br>
+        <strong>4. Pacing Lens &amp; Audit:</strong> Toggle the <strong>Pacing Lens</strong> to inspect tension spikes and clue hints, then click <strong>Audit Case</strong> to verify your pins and unlock Hidden Detective Notes!
+      </p>
+      <div class="modal-actions">
+        <button class="hud-btn primary-btn" id="btn-close-help">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Case Complete Dossier Modal -->
+  <div class="modal-backdrop" id="complete-modal">
+    <div class="dossier-modal">
+      <div class="seal-header">
+        <img src="assets/sprites/wax_seal.png" alt="Case Verified Wax Seal">
+        <div>
+          <div class="modal-eyebrow" id="complete-eyebrow">CASE VERIFIED</div>
+          <h2 class="modal-title" id="complete-title" style="margin:0;">The Clockwork Conservatory</h2>
+        </div>
+      </div>
+      <p class="modal-desc" id="complete-desc"></p>
+      <div id="complete-notes-preview" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+      <div class="modal-actions">
+        <button class="hud-btn" id="btn-review-board">REVIEW BOARD</button>
+        <button class="hud-btn primary-btn" id="btn-next-case">NEXT CASE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <img class="title-seal" src="assets/sprites/wax_seal.png" alt="Corkboard Chronology Seal">
+      <div class="title-eyebrow">NARRATIVE STRUCTURE ANALYST</div>
+      <h1 class="title-main">Corkboard Chronology</h1>
+      <p class="title-lead">
+        Pin early foreshadowing clues to their payoffs, anchor pre-climax flashbacks to the true timeline, and audit the author’s suspense across three mystery dossiers.
+      </p>
+      <button class="title-cta" id="btn-start-game">OPEN CASE FILE I</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

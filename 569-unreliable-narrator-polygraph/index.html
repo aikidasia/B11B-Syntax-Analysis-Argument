@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Unreliable Narrator Polygraph</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #0e0b0a;
+      --paper-bg: #f3e8d2;
+      --paper-edge: #d8c49e;
+      --ink-dark: #1d1714;
+      --ink-muted: #52453b;
+      --amber: #f5a623;
+      --amber-glow: rgba(245, 166, 35, 0.38);
+      --crimson: #e03a3e;
+      --crimson-dark: #9e1b22;
+      --crimson-glow: rgba(224, 58, 62, 0.45);
+      --cyan: #48d1cc;
+      --cyan-glow: rgba(72, 209, 204, 0.35);
+      --brass: #c89d54;
+      --panel-bg: rgba(18, 14, 13, 0.88);
+      --panel-border: rgba(200, 157, 84, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: #f4ece0;
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Interactive diegetic desk overlay */
+    #desk-ui {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 10px;
+      transition: transform 0.05s linear;
+    }
+
+    #desk-ui.workspace-jolt {
+      animation: deskJolt 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes deskJolt {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-7px, 4px) rotate(-0.5deg); }
+      30% { transform: translate(7px, -5px) rotate(0.5deg); }
+      45% { transform: translate(-6px, -3px) rotate(-0.35deg); }
+      60% { transform: translate(5px, 4px) rotate(0.35deg); }
+      75% { transform: translate(-3px, 2px) rotate(-0.15deg); }
+    }
+
+    /* Transparent top FX canvas for red strings, paper scraps, and stamp shockwaves */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Top Polygraph HUD Bar */
+    .hud-bar {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: minmax(175px, 1fr) minmax(260px, 440px) minmax(175px, 1fr);
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 224, 160, 0.12);
+      flex-shrink: 0;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .case-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .case-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #fbf4e6;
+      white-space: normal;
+      line-height: 1.2;
+    }
+
+    .hud-progress {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      color: #f3e6cf;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(200, 157, 84, 0.35);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    /* Polygraph Center Unit */
+    .polygraph-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(180deg, #1b1715 0%, #100d0c 100%);
+      border: 1.5px solid rgba(200, 157, 84, 0.55);
+      border-radius: 8px;
+      padding: 5px 10px;
+      position: relative;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+
+    .polygraph-box.alarm-flash {
+      border-color: var(--crimson);
+      box-shadow: 0 0 18px var(--crimson-glow), inset 0 0 12px rgba(224, 58, 62, 0.35);
+    }
+
+    .poly-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 108px;
+    }
+
+    .poly-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      color: var(--brass);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .poly-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #44cc77;
+      box-shadow: 0 0 8px #44cc77;
+      flex-shrink: 0;
+    }
+
+    .poly-led.warn {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .poly-led.danger {
+      background: var(--crimson);
+      box-shadow: 0 0 12px var(--crimson);
+    }
+
+    .poly-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: #79e29c;
+      line-height: 1.1;
+    }
+
+    .poly-value.warn { color: var(--amber); }
+    .poly-value.danger { color: #ff5b60; }
+
+    .poly-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #c8bca9;
+      text-transform: uppercase;
+    }
+
+    #polygraph-canvas {
+      flex: 1;
+      height: 46px;
+      min-width: 120px;
+      border-radius: 4px;
+      background: #141a18;
+      border: 1px solid rgba(200, 157, 84, 0.3);
+      display: block;
+    }
+
+    /* Right HUD controls */
+    .hud-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .score-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+      background: rgba(245, 166, 35, 0.12);
+      border: 1px solid rgba(245, 166, 35, 0.35);
+      border-radius: 6px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+
+    .hud-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #f4ece0;
+      background: rgba(38, 30, 26, 0.92);
+      border: 1px solid rgba(200, 157, 84, 0.45);
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      border-color: var(--amber);
+      background: rgba(60, 46, 36, 0.95);
+      outline: none;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main Desk Workspace */
+    .desk-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 16px;
+      align-items: stretch;
+      padding: 2px 4px;
+    }
+
+    /* Left Column: Testimony Notebook Sheet */
+    .testimony-panel {
+      pointer-events: auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 29px,
+          rgba(110, 132, 156, 0.22) 29px,
+          rgba(110, 132, 156, 0.22) 30px
+        ),
+        linear-gradient(135deg, #f7eedb 0%, #ede0c4 58%, #e2d0ad 100%);
+      color: var(--ink-dark);
+      border-radius: 6px;
+      border: 1.5px solid #bfa67a;
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.62),
+        inset 0 0 28px rgba(122, 90, 48, 0.2),
+        inset 28px 0 0 rgba(210, 80, 80, 0.08);
+      padding: 16px 20px 14px 30px;
+      overflow-y: auto;
+    }
+
+    .testimony-panel::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 22px;
+      width: 1.5px;
+      background: rgba(196, 62, 62, 0.35);
+      pointer-events: none;
+    }
+
+    .sheet-pin {
+      position: absolute;
+      top: 8px;
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+      pointer-events: none;
+    }
+    .sheet-pin.left { left: 10px; }
+    .sheet-pin.right { right: 10px; }
+
+    .sheet-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid rgba(54, 41, 32, 0.28);
+      padding: 0 26px 8px 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .narrator-name {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: #2c1e16;
+      letter-spacing: 0.03em;
+    }
+
+    .doc-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #7d2520;
+      background: rgba(196, 62, 62, 0.11);
+      border: 1px solid rgba(196, 62, 62, 0.35);
+      border-radius: 4px;
+      padding: 2px 7px;
+      text-transform: uppercase;
+    }
+
+    .testimony-body {
+      font-size: 17px;
+      line-height: 1.72;
+      color: #1f1916;
+      flex: 1;
+    }
+
+    .claim-btn {
+      display: inline;
+      font: inherit;
+      color: #1a120d;
+      background: rgba(245, 166, 35, 0.26);
+      border: none;
+      border-bottom: 2.5px solid #d98218;
+      border-radius: 4px;
+      padding: 2px 5px;
+      margin: 0 1px;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: 0 0 10px rgba(245, 166, 35, 0.22);
+      transition: background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      position: relative;
+    }
+
+    .claim-btn:hover, .claim-btn:focus-visible {
+      background: rgba(245, 166, 35, 0.48);
+      box-shadow: 0 0 16px rgba(245, 166, 35, 0.55);
+      outline: none;
+    }
+
+    .claim-btn.selected {
+      background: rgba(245, 166, 35, 0.72);
+      border-bottom-color: var(--crimson);
+      box-shadow: 0 0 0 2px var(--crimson), 0 0 18px var(--amber-glow);
+    }
+
+    .claim-btn.verified {
+      background: rgba(224, 58, 62, 0.18);
+      border-bottom: 2.5px solid var(--crimson);
+      color: #5c1618;
+      box-shadow: 0 0 10px rgba(224, 58, 62, 0.22);
+      cursor: default;
+    }
+
+    .claim-tag {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      vertical-align: middle;
+      background: #2b211b;
+      color: var(--amber);
+      border-radius: 3px;
+      padding: 1px 5px;
+      margin-right: 5px;
+      line-height: 1.3;
+    }
+
+    .claim-btn.selected .claim-tag {
+      background: var(--crimson);
+      color: #fff;
+    }
+
+    .claim-btn.verified .claim-tag {
+      background: var(--crimson-dark);
+      color: #ffe3b8;
+    }
+
+    /* Citation / Feedback Strip at bottom of Testimony Sheet */
+    .citation-strip {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 6px;
+      background: #231c18;
+      color: #f4ead9;
+      border-left: 4px solid var(--amber);
+      font-size: 13.5px;
+      line-height: 1.4;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 52px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .citation-strip.hint {
+      border-left-color: var(--cyan);
+      background: #172226;
+    }
+
+    .citation-strip.verified {
+      border-left-color: var(--crimson);
+      background: #2a1416;
+    }
+
+    .citation-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(245, 166, 35, 0.2);
+      color: var(--amber);
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .citation-strip.hint .citation-badge {
+      background: rgba(72, 209, 204, 0.2);
+      color: var(--cyan);
+    }
+
+    .citation-strip.verified .citation-badge {
+      background: rgba(224, 58, 62, 0.28);
+      color: #ff8c8f;
+    }
+
+    /* Right Column: Margin Evidence Cards */
+    .evidence-column {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding: 4px 4px 4px 6px;
+    }
+
+    .evidence-heading {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--brass);
+      text-transform: uppercase;
+      background: rgba(15, 11, 10, 0.72);
+      border: 1px solid rgba(200, 157, 84, 0.32);
+      border-radius: 6px;
+      padding: 5px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .evidence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      justify-content: flex-start;
+      padding-top: 6px;
+    }
+
+    .evidence-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      width: 100%;
+      background: linear-gradient(155deg, #241e1b 0%, #191412 100%);
+      color: #f4ead9;
+      border: 1.5px solid rgba(200, 157, 84, 0.42);
+      border-radius: 8px;
+      padding: 11px 14px 11px 18px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      font-family: 'Spectral', Georgia, serif;
+      min-height: 68px;
+    }
+
+    .evidence-card:hover, .evidence-card:focus-visible {
+      border-color: var(--amber);
+      box-shadow: 0 0 18px rgba(245, 166, 35, 0.3), 0 10px 22px rgba(0, 0, 0, 0.6);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .evidence-card.selected {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px var(--cyan), 0 0 20px var(--cyan-glow);
+    }
+
+    .evidence-card.drop-target {
+      border-color: var(--crimson);
+      box-shadow: 0 0 0 2px var(--crimson), 0 0 22px var(--crimson-glow);
+    }
+
+    .evidence-card.verified {
+      border-color: var(--crimson);
+      background: linear-gradient(155deg, #2a1818 0%, #1b1111 100%);
+      cursor: default;
+    }
+
+    .evidence-card.wrong-shake {
+      animation: cardShake 0.34s ease;
+      border-color: #ff6b6b;
+    }
+
+    @keyframes cardShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    .card-pin {
+      position: absolute;
+      top: -9px;
+      left: 14px;
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.65));
+      pointer-events: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 20px;
+    }
+
+    .card-source {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .card-type {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #c2b39c;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .card-text {
+      font-size: 14.5px;
+      line-height: 1.42;
+      color: #f3e9d8;
+      padding-right: 48px;
+    }
+
+    .seal-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1.8) rotate(-14deg);
+      transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+
+    .evidence-card.verified .seal-badge {
+      opacity: 1;
+      transform: scale(1) rotate(-7deg);
+    }
+
+    .seal-badge img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px rgba(224, 58, 62, 0.85));
+    }
+
+    .seal-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #ffd5a0;
+      background: rgba(158, 27, 34, 0.92);
+      border: 1px solid #ff7b7e;
+      border-radius: 4px;
+      padding: 2px 6px;
+      text-transform: uppercase;
+      box-shadow: 0 0 12px rgba(224, 58, 62, 0.55);
+    }
+
+    /* Fullscreen Overlays (Title & Case Verdict) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 35%, rgba(28, 20, 16, 0.58), rgba(8, 6, 6, 0.88));
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .dossier-card {
+      width: min(620px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, #211a16 0%, #130f0d 100%);
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 36px rgba(245, 166, 35, 0.14);
+      text-align: center;
+      position: relative;
+    }
+
+    .dossier-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .dossier-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(22px, 3.6vw, 34px);
+      line-height: 1.18;
+      color: #fdf5e6;
+      margin: 0 0 12px 0;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .dossier-copy {
+      font-size: 16px;
+      line-height: 1.55;
+      color: #dfd2be;
+      margin: 0 auto 18px auto;
+      max-width: 520px;
+    }
+
+    .dossier-rules {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 0 0 22px 0;
+      text-align: left;
+    }
+
+    .rule-tile {
+      background: rgba(255, 245, 224, 0.05);
+      border: 1px solid rgba(200, 157, 84, 0.3);
+      border-radius: 8px;
+      padding: 10px 11px;
+    }
+
+    .rule-tile strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .rule-tile span {
+      font-size: 13px;
+      color: #d6c8b2;
+      line-height: 1.35;
+      display: block;
+    }
+
+    .verdict-box {
+      background: rgba(224, 58, 62, 0.12);
+      border: 1.5px solid rgba(224, 58, 62, 0.5);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 0 0 18px 0;
+      text-align: left;
+    }
+
+    .verdict-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #ff8c8f;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .verdict-heading {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: #fff2dc;
+      margin: 0 0 6px 0;
+    }
+
+    .verdict-text {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #e9dcc7;
+      margin: 0;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(200, 157, 84, 0.35);
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: #f6ead6;
+    }
+
+    .primary-cta {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      color: #16100d;
+      background: linear-gradient(180deg, #ffc14d 0%, #e5941c 100%);
+      border: 2px solid #ffe09e;
+      border-radius: 8px;
+      padding: 13px 28px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245, 166, 35, 0.38);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      text-transform: uppercase;
+    }
+
+    .primary-cta:hover, .primary-cta:focus-visible {
+      filter: brightness(1.08);
+      box-shadow: 0 10px 28px rgba(245, 166, 35, 0.55);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .best-record {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #bfa988;
+      margin-top: 12px;
+    }
+
+    /* Compact responsive tuning for editor pane (~820px) and phone landscape (844x390) */
+    @media (max-width: 900px) {
+      .hud-bar {
+        grid-template-columns: 1fr auto auto;
+        padding: 5px 9px;
+        gap: 8px;
+      }
+      .poly-meta { min-width: 90px; }
+      #polygraph-canvas { height: 38px; min-width: 90px; }
+      .testimony-panel { padding: 12px 14px 10px 24px; }
+      .testimony-body { font-size: 15px; line-height: 1.6; }
+      .card-text { font-size: 13.5px; }
+    }
+
+    #desk-ui.hidden {
+      display: none;
+    }
+
+    @media (max-height: 500px) {
+      #desk-ui { gap: 5px; padding: 5px 10px; }
+      .hud-bar { padding: 4px 8px; }
+      .case-title { font-size: 12px; }
+      .poly-value { font-size: 14px; }
+      #polygraph-canvas { height: 32px; }
+      .desk-workspace { gap: 8px; }
+      .testimony-panel { padding: 7px 11px 6px 22px; }
+      .sheet-pin { width: 18px; height: 18px; top: 5px; }
+      .sheet-header { padding: 0 22px 4px 8px; margin-bottom: 5px; flex-wrap: nowrap; }
+      .narrator-name { font-size: 12px; }
+      .doc-tag { font-size: 9.5px; padding: 1px 5px; white-space: nowrap; }
+      .testimony-body { font-size: 13px; line-height: 1.42; }
+      .citation-strip { margin-top: 5px; padding: 5px 8px; font-size: 11.5px; min-height: 34px; }
+      .evidence-column { gap: 5px; padding: 2px 4px; }
+      .evidence-heading { font-size: 10px; padding: 3px 8px; }
+      .evidence-list { gap: 6px; padding-top: 4px; }
+      .evidence-card { padding: 6px 10px 6px 14px; min-height: 48px; }
+      .card-source { font-size: 10px; }
+      .card-text { font-size: 12.5px; line-height: 1.28; padding-right: 36px; }
+      .card-pin { width: 17px; height: 17px; top: -6px; }
+      .seal-badge img { width: 30px; height: 30px; }
+      .dossier-card { padding: 12px 16px; }
+      .dossier-title { font-size: 20px; margin-bottom: 6px; }
+      .dossier-copy { font-size: 13px; margin-bottom: 10px; }
+      .dossier-rules { gap: 6px; margin-bottom: 10px; }
+      .rule-tile { padding: 6px 8px; }
+      .rule-tile span { font-size: 11.5px; }
+      .primary-cta { padding: 9px 22px; min-height: 44px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="desk-ui" class="hidden" aria-live="polite">
+    <header class="hud-bar">
+      <div class="hud-left">
+        <div class="case-kicker">
+          <span id="hud-case-num">CASE 01 / 03</span>
+          <span id="hud-progress" class="hud-progress">0 / 3 FLAGGED</span>
+        </div>
+        <div id="hud-case-title" class="case-title">The Silver Trophy Incident</div>
+      </div>
+
+      <div id="polygraph-box" class="polygraph-box" role="status" aria-label="Reliability Meter">
+        <div class="poly-meta">
+          <div class="poly-label">
+            <span id="poly-led" class="poly-led"></span>
+            RELIABILITY
+          </div>
+          <div id="poly-value" class="poly-value">100%</div>
+          <div id="poly-status" class="poly-status">CALIBRATING</div>
+        </div>
+        <canvas id="polygraph-canvas" width="240" height="48"></canvas>
+      </div>
+
+      <div class="hud-right">
+        <div id="hud-score" class="score-pill">SCORE 0</div>
+        <button id="btn-mute" class="hud-btn" type="button" aria-label="Toggle Sound">SOUND ON</button>
+        <button id="btn-reset" class="hud-btn" type="button" aria-label="Restart Case">RESET</button>
+      </div>
+    </header>
+
+    <main class="desk-workspace">
+      <section class="testimony-panel" aria-label="Narrator Testimony">
+        <img class="sheet-pin left" src="assets/sprites/pin_brass.png" alt="">
+        <img class="sheet-pin right" src="assets/sprites/pin_red.png" alt="">
+        <div class="sheet-header">
+          <div id="narrator-name" class="narrator-name">MARCUS VANCE — Debate Captain</div>
+          <div id="doc-tag" class="doc-tag">SWORN STATEMENT</div>
+        </div>
+        <div id="testimony-body" class="testimony-body"></div>
+        <div id="citation-strip" class="citation-strip">
+          <span id="citation-badge" class="citation-badge">INVESTIGATE</span>
+          <span id="citation-text">Select a glowing claim, then click or drag to the margin clue that contradicts it.</span>
+        </div>
+      </section>
+
+      <aside class="evidence-column" aria-label="Margin Evidence Board">
+        <div class="evidence-heading">
+          <span>MARGIN EVIDENCE &amp; REACTIONS</span>
+          <span id="control-hint">CLICK OR DRAG TO LINK</span>
+        </div>
+        <div id="evidence-list" class="evidence-list"></div>
+      </aside>
+    </main>
+  </div>
+
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="title-heading">
+    <div class="dossier-card">
+      <div class="dossier-kicker">LITERARY INTERROGATION DESK // CASES 01–03</div>
+      <h1 id="title-heading" class="dossier-title">UNRELIABLE NARRATOR POLYGRAPH</h1>
+      <p class="dossier-copy">
+        First-person narrators love to polish their own story. Cross-examine each testimony against physical clues and witness reactions hidden in the margins to expose bias and perspective limits.
+      </p>
+      <div class="dossier-rules">
+        <div class="rule-tile">
+          <strong>1. Spot Claims</strong>
+          <span>Inspect highlighted passages in the narrator's self-report.</span>
+        </div>
+        <div class="rule-tile">
+          <strong>2. Pin Evidence</strong>
+          <span>Click or drag a red string to the clue that contradicts it.</span>
+        </div>
+        <div class="rule-tile">
+          <strong>3. Calibrate</strong>
+          <span>Watch the Reliability Meter jolt and seal every contradiction.</span>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">START INVESTIGATION</button>
+      <div id="title-best" class="best-record"></div>
+    </div>
+  </div>
+
+  <!-- Case Complete / Final Verdict Overlay -->
+  <div id="verdict-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="verdict-title">
+    <div class="dossier-card">
+      <div id="verdict-kicker" class="dossier-kicker">CASE VERIFIED // POLYGRAPH LOCKED</div>
+      <h2 id="verdict-title" class="dossier-title">NARRATOR UNRELIABLE</h2>
+      <div class="verdict-box">
+        <div class="verdict-label">LITERARY DIAGNOSIS</div>
+        <h3 id="verdict-bias" class="verdict-heading">Self-Serving Bias &amp; Selective Omission</h3>
+        <p id="verdict-summary" class="verdict-text"></p>
+      </div>
+      <div class="stats-row">
+        <div id="stat-reliability" class="stat-chip">RELIABILITY: 0%</div>
+        <div id="stat-accuracy" class="stat-chip">ACCURACY: 100%</div>
+        <div id="stat-score" class="stat-chip">TOTAL SCORE: 0</div>
+      </div>
+      <button id="btn-next-case" class="primary-cta" type="button">NEXT CASE</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

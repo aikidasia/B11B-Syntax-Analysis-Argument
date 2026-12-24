@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tone Tuner Studio</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <!-- Full-viewport studio desk + screen-wide Neon Wave Pulse canvas -->
+  <canvas id="studio-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main Studio UI Layer -->
+  <div id="app-root" class="app-root hidden">
+    <!-- Top Studio Header & Tone-Wave Monitor -->
+    <header class="studio-topbar" id="studio-topbar">
+      <div class="brand-cluster">
+        <img src="assets/sprites/coach_avatar.png" alt="Communications Coach" class="coach-avatar" width="44" height="44">
+        <div class="brand-text">
+          <div class="studio-title">TONE TUNER STUDIO</div>
+          <div class="agency-badge" id="agency-rank">INTERN STUDIO • 1.0 ★</div>
+        </div>
+      </div>
+
+      <!-- Live Tone-Wave Monitor -->
+      <div class="wave-monitor" id="wave-monitor">
+        <canvas id="wave-canvas"></canvas>
+        <div class="wave-overlay-top">
+          <span class="wave-label" id="wave-status-label">SIGNAL SCANNING</span>
+          <span class="wave-pct" id="consistency-pct">0%</span>
+        </div>
+        <div class="slang-banner hidden" id="slang-banner" role="status" aria-live="polite">
+          <span class="slang-pill">⚡ SLANG SHIFT</span>
+          <span class="slang-text" id="slang-banner-text"></span>
+        </div>
+      </div>
+
+      <!-- Rep, Streak, Strikes & Audio Controls -->
+      <div class="stats-cluster">
+        <div class="stat-chip">
+          <span class="stat-label">STUDIO REP</span>
+          <span class="stat-value" id="rep-value">0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">STREAK</span>
+          <span class="stat-value cyan" id="streak-value">0</span>
+        </div>
+        <div class="stat-chip strikes-chip" id="strikes-chip" title="Broadcast Strikes">
+          <span class="stat-label">SIGNAL</span>
+          <span class="strikes-dots" id="strikes-dots">●●●</span>
+        </div>
+        <button type="button" class="icon-btn" id="mute-btn" aria-label="Toggle Audio" title="Toggle Audio">
+          <span id="mute-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Console Workspace -->
+    <main class="studio-workspace" id="studio-workspace">
+      <!-- Left Rail: Audience Channel Cards -->
+      <aside class="channels-rail" aria-label="Broadcast Channels">
+        <div class="rail-heading">AUDIENCE CHANNELS</div>
+        <div class="channels-list" id="channels-list"></div>
+      </aside>
+
+      <!-- Center & Bottom: Draft Console + 3-Tier Formality Dial -->
+      <section class="console-main">
+        <!-- Active Draft Card -->
+        <div class="draft-panel" id="draft-panel">
+          <div class="draft-header">
+            <div class="draft-meta">
+              <span class="topic-pill" id="topic-pill">CAMPAIGN BRIEF</span>
+              <span class="target-pill" id="target-pill">TARGET: INFORMAL</span>
+            </div>
+            <div class="slot-progress" id="slot-progress">0 / 3 TUNED</div>
+          </div>
+
+          <div class="draft-body" id="draft-body" role="region" aria-label="Draft Message"></div>
+
+          <div class="coach-bar" id="coach-bar">
+            <span class="coach-tag">COACH TIP</span>
+            <span class="coach-tip-text" id="coach-tip-text">Tap a highlighted phrase to tune its formality level.</span>
+          </div>
+        </div>
+
+        <!-- 3-Tier Formality Dial (Number Line Slider) + Broadcast CTA -->
+        <div class="dial-console" id="dial-console">
+          <div class="dial-header-row">
+            <div class="dial-title">
+              <span>FORMALITY DIAL</span>
+              <span class="dial-slot-indicator" id="dial-slot-indicator">SLOT 1 SELECTED</span>
+            </div>
+            <div class="dial-hint" id="dial-hint">Slide or tap a tier (1–3)</div>
+          </div>
+
+          <div class="slider-track-wrap" id="slider-track-wrap">
+            <div class="slider-rail" id="slider-rail">
+              <div class="slider-fill" id="slider-fill"></div>
+              <div class="slider-target-marker" id="slider-target-marker" title="Target Register">
+                <span class="target-flag" id="target-flag">TARGET</span>
+              </div>
+              <div class="slider-thumb" id="slider-thumb" role="slider" tabindex="0" aria-label="Formality Dial" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1"></div>
+            </div>
+
+            <div class="tier-buttons" id="tier-buttons">
+              <button type="button" class="tier-btn" data-tier="0">
+                <span class="tier-num">1</span>
+                <span class="tier-name">INFORMAL</span>
+                <span class="tier-sub">Casual &amp; Friendly</span>
+              </button>
+              <button type="button" class="tier-btn" data-tier="1">
+                <span class="tier-num">2</span>
+                <span class="tier-name">NEUTRAL</span>
+                <span class="tier-sub">Clear &amp; Balanced</span>
+              </button>
+              <button type="button" class="tier-btn" data-tier="2">
+                <span class="tier-num">3</span>
+                <span class="tier-name">FORMAL</span>
+                <span class="tier-sub">Official &amp; Precise</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button type="button" class="nav-slot-btn" id="prev-slot-btn" aria-label="Previous Phrase">◀ PREV</button>
+            <button type="button" class="nav-slot-btn" id="next-slot-btn" aria-label="Next Phrase">NEXT ▶</button>
+            <button type="button" class="broadcast-btn" id="broadcast-btn">
+              <span class="broadcast-dot"></span>
+              <span id="broadcast-btn-label">BROADCAST DRAFT</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Broadcast Toast / Feedback -->
+    <div class="toast-banner hidden" id="toast-banner" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Title Overlay (Over Live Animated Studio Canvas) -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">MEDIA COMMUNICATIONS CONSOLE</div>
+      <h1 class="title-heading">TONE TUNER<br><span class="title-accent">STUDIO</span></h1>
+      <p class="title-desc">
+        Adapt one core message across three live channels. Spot jarring slang or stiff jargon, slide each phrase on the <strong>3-Tier Formality Dial</strong>, and adapt fast when <strong>Slang Shifts</strong> flip the rules!
+      </p>
+      <div class="title-channels-preview">
+        <div class="preview-pill">
+          <img src="assets/sprites/channel_chat.png" alt="" width="36" height="36">
+          <div>
+            <div class="pv-name">Group Chat</div>
+            <div class="pv-tier">Informal</div>
+          </div>
+        </div>
+        <div class="preview-pill">
+          <img src="assets/sprites/channel_newsletter.png" alt="" width="36" height="36">
+          <div>
+            <div class="pv-name">Newsletter</div>
+            <div class="pv-tier">Neutral</div>
+          </div>
+        </div>
+        <div class="preview-pill">
+          <img src="assets/sprites/channel_grant.png" alt="" width="36" height="36">
+          <div>
+            <div class="pv-name">Grant Proposal</div>
+            <div class="pv-tier">Formal</div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="start-btn" id="start-btn">GO ON AIR</button>
+      <div class="title-record" id="title-record"></div>
+    </div>
+  </div>
+
+  <!-- Shift Complete / Game Over Overlay -->
+  <div class="overlay-backdrop hidden" id="end-overlay">
+    <div class="title-card end-card">
+      <div class="title-eyebrow" id="end-eyebrow">BROADCAST REPORT</div>
+      <h2 class="title-heading end-heading" id="end-heading">SHIFT COMPLETE</h2>
+      <p class="title-desc" id="end-desc"></p>
+      <div class="end-stats-grid">
+        <div class="end-stat">
+          <span class="end-stat-label">STUDIO REP</span>
+          <span class="end-stat-val" id="end-rep">0</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat-label">AGENCY RATING</span>
+          <span class="end-stat-val cyan" id="end-rating">1.0 ★</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat-label">BROADCASTS</span>
+          <span class="end-stat-val" id="end-broadcasts">0</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat-label">BEST STREAK</span>
+          <span class="end-stat-val amber" id="end-streak">0</span>
+        </div>
+      </div>
+      <div class="end-actions">
+        <button type="button" class="start-btn" id="restart-btn">NEW SHIFT</button>
+        <button type="button" class="secondary-btn hidden" id="continue-btn">ENDLESS MODE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

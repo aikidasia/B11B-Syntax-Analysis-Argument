@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Verbal Disguise Academy</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141c2b;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: #fdf6e3;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Overlay Layer */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: env(safe-area-inset-top, 12px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 12px) env(safe-area-inset-left, 16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(16, 26, 44, 0.58) 0%, rgba(10, 15, 28, 0.84) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none !important;
+      pointer-events: none;
+    }
+
+    .dossier-panel {
+      position: relative;
+      width: min(640px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #f8eed8 0%, #ede0c0 100%);
+      color: #1f2937;
+      border: 4px solid #b4823c;
+      border-radius: 18px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(255, 250, 235, 0.7);
+      padding: 22px 26px;
+      text-align: center;
+    }
+
+    .dossier-stamp {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #991b1b;
+      border: 2px solid #991b1b;
+      border-radius: 6px;
+      padding: 3px 10px;
+      transform: rotate(-2deg);
+      margin-bottom: 8px;
+      background: rgba(254, 226, 226, 0.55);
+    }
+
+    .title-heading {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.05;
+      color: #16243d;
+      margin: 4px 0 6px;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.85);
+      letter-spacing: 0.02em;
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 2vw, 17px);
+      color: #475569;
+      margin: 0 0 14px;
+      line-height: 1.35;
+    }
+
+    .badge-trio {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 12px 0 18px;
+    }
+
+    .role-pill {
+      border-radius: 12px;
+      padding: 9px 8px;
+      color: #fff;
+      border: 2px solid rgba(0, 0, 0, 0.22);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    .role-pill.gerund { background: linear-gradient(180deg, #149696 0%, #0d6f73 100%); }
+    .role-pill.participle { background: linear-gradient(180deg, #e08215 0%, #b45d09 100%); }
+    .role-pill.infinitive { background: linear-gradient(180deg, #9333ea 0%, #6b21a8 100%); }
+
+    .role-pill strong {
+      display: block;
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(15px, 2.2vw, 19px);
+      letter-spacing: 0.03em;
+    }
+
+    .role-pill span {
+      display: block;
+      font-size: clamp(11px, 1.5vw, 13px);
+      opacity: 0.95;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 14px;
+    }
+
+    .academy-btn {
+      font-family: 'LilitaOne', cursive;
+      font-size: clamp(18px, 2.5vw, 22px);
+      letter-spacing: 0.04em;
+      padding: 12px 26px;
+      min-height: 48px;
+      min-width: 150px;
+      border-radius: 12px;
+      border: 3px solid #1e293b;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+
+    .academy-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #1e293b !important;
+    }
+
+    .academy-btn.primary {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #18181b;
+      box-shadow: 0 5px 0 #1e293b;
+    }
+
+    .academy-btn.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .academy-btn.secondary {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      color: #f8fafc;
+      box-shadow: 0 5px 0 #0f172a;
+    }
+
+    .academy-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .meta-strip {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 14px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #475569;
+    }
+
+    .help-grid {
+      text-align: left;
+      display: grid;
+      gap: 10px;
+      margin: 12px 0 14px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .help-card {
+      background: rgba(255, 255, 255, 0.7);
+      border: 2px solid #cbb68e;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .help-card b {
+      color: #0f172a;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px solid #cbb68e;
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-box .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+
+    .stat-box .val {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(20px, 3vw, 26px);
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .mentor-note {
+      background: #1e293b;
+      color: #fef3c7;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      line-height: 1.35;
+      margin: 8px 0 4px;
+      border-left: 5px solid #f59e0b;
+      text-align: left;
+    }
+
+    @media (max-height: 460px) {
+      .dossier-panel {
+        padding: 14px 18px;
+      }
+      .badge-trio {
+        margin: 8px 0 10px;
+        gap: 6px;
+      }
+      .role-pill {
+        padding: 6px;
+      }
+      .btn-row {
+        margin-top: 10px;
+      }
+      .academy-btn {
+        padding: 8px 18px;
+        min-height: 44px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .badge-trio {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay-backdrop">
+      <div class="dossier-panel">
+        <div class="dossier-stamp">CASE FILE #561 • GRADE 8 GRAMMAR</div>
+        <h1 class="title-heading">VERBAL DISGUISE ACADEMY</h1>
+        <p class="title-sub">
+          Inspect sneaky <b>-ing</b> and <b>to + verb</b> suspects on the conveyor belt!
+          Use your <b>X-Ray Role Lens</b> and route each dossier into the matching Disguise Vault.
+        </p>
+        <div class="badge-trio">
+          <div class="role-pill gerund">
+            <strong>1. GERUND</strong>
+            <span>Acts as a NOUN<br>("it" test!)</span>
+          </div>
+          <div class="role-pill participle">
+            <strong>2. PARTICIPLE</strong>
+            <span>Acts as ADJECTIVE<br>(describes a noun)</span>
+          </div>
+          <div class="role-pill infinitive">
+            <strong>3. INFINITIVE</strong>
+            <span>"to + base verb"<br>(versatile role)</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-start" class="academy-btn primary" disabled>START SHIFT</button>
+          <button id="btn-how" class="academy-btn secondary">HOW TO PLAY</button>
+        </div>
+        <div class="meta-strip">
+          <span id="title-best">BEST: 0</span>
+          <span id="title-unmasked">UNMASKED: 0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- How to Play Modal -->
+    <div id="help-overlay" class="overlay-backdrop hidden">
+      <div class="dossier-panel">
+        <div class="dossier-stamp">INSPECTOR FIELD MANUAL</div>
+        <h2 class="title-heading" style="font-size: clamp(24px, 4vw, 34px);">HOW TO UNMASK VERBALS</h2>
+        <div class="help-grid">
+          <div class="help-card">
+            <b>1. Gerund Vault (Teal — Noun Disguise):</b> An <b>-ing</b> verbal acting as a noun.
+            Try replacing it with <b>"it"</b>: <i>"<b>Swimming</b> is fun" → "<b>It</b> is fun" ✓</i>
+          </div>
+          <div class="help-card">
+            <b>2. Participle Vault (Amber — Adjective Disguise):</b> A verbal (<b>-ing</b>, <b>-ed</b>, <b>-en</b>)
+            describing a noun: <i>"The <b>barking</b> dog" → describes "dog" ✓</i>
+          </div>
+          <div class="help-card">
+            <b>3. Infinitive Vault (Purple — Versatile Disguise):</b> <b>to + base verb</b>
+            acting as a noun, adjective, or adverb: <i>"She loves <b>to read</b>" ✓</i>
+          </div>
+          <div class="help-card" id="help-controls-copy">
+            <b>Controls:</b> Drag a dossier card to a vault, click a vault gate, or press <b>1 / 2 / 3</b>.
+            Hover or press <b>SPACE</b> to shine the <b>X-Ray Role Lens</b> and unscramble Mix-Up clues!
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-close-help" class="academy-btn primary">GOT IT!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-of-Shift Summary Overlay -->
+    <div id="summary-overlay" class="overlay-backdrop hidden">
+      <div class="dossier-panel">
+        <div class="dossier-stamp" id="summary-stamp">SHIFT COMPLETE</div>
+        <h2 class="title-heading" id="summary-title" style="font-size: clamp(26px, 4.2vw, 38px);">CASE CLOSED!</h2>
+        <div class="summary-stats">
+          <div class="stat-box">
+            <div class="label">Shift Score</div>
+            <div class="val" id="stat-score">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Accuracy</div>
+            <div class="val" id="stat-accuracy">100%</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Unmasked</div>
+            <div class="val" id="stat-unmasked">0 / 8</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Best Streak</div>
+            <div class="val" id="stat-streak">0</div>
+          </div>
+        </div>
+        <div class="mentor-note" id="summary-quip">
+          Inspector Quill: "Splendid sleuthing! Those verbals never stood a chance!"
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-shift" class="academy-btn primary">NEXT SHIFT</button>
+          <button id="btn-replay" class="academy-btn secondary">PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

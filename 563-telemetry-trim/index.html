@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Telemetry Trim — Aerospace Editorial Terminal</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060c18;
+      --panel-bg: rgba(10, 19, 34, 0.86);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.16);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --crimson: #f87171;
+      --crimson-soft: rgba(248, 113, 113, 0.2);
+      --text-main: #e2e8f0;
+      --text-dim: #94a3b8;
+      --font-ui: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      user-select: none;
+    }
+
+    #telemetry-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 0;
+    }
+
+    /* Subtle CRT scanline sheen */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top))
+               max(16px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom))
+               max(16px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    .screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      width: 100%;
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE SCREEN ================= */
+    #title-screen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      background: rgba(8, 16, 30, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 42px rgba(56, 189, 248, 0.14), inset 0 0 24px rgba(15, 23, 42, 0.7);
+      border-radius: 14px;
+      padding: clamp(20px, 3.6vw, 36px) clamp(20px, 4.5vw, 48px);
+      max-width: 620px;
+      width: 100%;
+      position: relative;
+      backdrop-filter: blur(8px);
+    }
+
+    .title-card::before,
+    .title-card::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--cyan);
+      border-style: solid;
+    }
+    .title-card::before {
+      top: -1px;
+      left: -1px;
+      border-width: 2px 0 0 2px;
+      border-radius: 14px 0 0 0;
+    }
+    .title-card::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 2px 2px 0;
+      border-radius: 0 0 14px 0;
+    }
+
+    .emblem-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .emblem-img {
+      width: clamp(68px, 11vw, 96px);
+      height: clamp(68px, 11vw, 96px);
+      object-fit: contain;
+      filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.45));
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      margin: 0 0 10px;
+      font-size: clamp(32px, 5.2vw, 52px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      color: #f8fafc;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .title-desc {
+      margin: 0 auto 18px;
+      font-size: clamp(14px, 1.9vw, 17px);
+      line-height: 1.45;
+      color: #cbd5e1;
+      max-width: 490px;
+    }
+
+    .title-example {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: clamp(12px, 1.5vw, 13px);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin-bottom: 20px;
+      color: var(--text-dim);
+    }
+
+    .ex-old {
+      color: var(--amber);
+      text-decoration: line-through;
+    }
+
+    .ex-new {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.75);
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.92), rgba(16, 185, 129, 0.85));
+      color: #f8fafc;
+      font-family: var(--font-ui);
+      font-size: clamp(16px, 2vw, 19px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 13px 32px;
+      min-height: 48px;
+      border-radius: 9px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.32);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-primary:hover,
+    .btn-primary:focus-visible {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+      box-shadow: 0 0 28px rgba(52, 211, 153, 0.48);
+      outline: none;
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .title-stats {
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      min-height: 18px;
+    }
+
+    /* ================= PLAY SCREEN ================= */
+    #play-screen {
+      justify-content: space-between;
+      gap: clamp(8px, 1.4vh, 14px);
+    }
+
+    .hud-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-emblem {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .hud-mission-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hud-mission-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.12em;
+    }
+
+    .hud-mission-title {
+      font-size: clamp(15px, 2vw, 19px);
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.15;
+    }
+
+    .priority-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      letter-spacing: 0.08em;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .priority-URGENT {
+      color: var(--amber);
+      background: var(--amber-soft);
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+    .priority-CRITICAL {
+      color: var(--crimson);
+      background: var(--crimson-soft);
+      border-color: rgba(248, 113, 113, 0.5);
+    }
+    .priority-PRIORITY {
+      color: var(--cyan);
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .hud-score-box {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--emerald);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 7px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+
+    .btn-ghost {
+      appearance: none;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 0 12px;
+      min-height: 38px;
+      min-width: 44px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+
+    .btn-ghost:hover,
+    .btn-ghost:focus-visible {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+      outline: none;
+    }
+
+    /* ================= GAUGE BAR (NUMBER LINE + MEANING) ================= */
+    .gauges-row {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .gauge-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .gauge-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .gauge-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .gauge-value {
+      font-family: var(--font-mono);
+      font-size: clamp(13px, 1.7vw, 15px);
+      font-weight: 700;
+      color: var(--amber);
+      transition: color 0.2s ease;
+    }
+
+    .gauge-value.ok {
+      color: var(--emerald);
+    }
+
+    .gauge-value.danger {
+      color: var(--crimson);
+    }
+
+    /* Number-Line Byte Limit Track */
+    .numberline-wrap {
+      position: relative;
+      height: 26px;
+      display: flex;
+      align-items: center;
+    }
+
+    .numberline-track {
+      position: relative;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      overflow: visible;
+    }
+
+    .numberline-safe-zone {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px 0 0 999px;
+      background: rgba(52, 211, 153, 0.18);
+      pointer-events: none;
+    }
+
+    .numberline-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #fbbf24);
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+    }
+
+    .numberline-fill.ok {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    .numberline-limit-marker {
+      position: absolute;
+      top: -6px;
+      bottom: -6px;
+      width: 2px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      z-index: 3;
+    }
+
+    .numberline-limit-tag {
+      position: absolute;
+      top: -15px;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--emerald);
+      white-space: nowrap;
+      letter-spacing: 0.06em;
+    }
+
+    .numberline-needle {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #fef08a;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      z-index: 4;
+      transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .numberline-needle.ok {
+      background: #6ee7b7;
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.9);
+    }
+
+    .meaning-bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .meaning-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #059669, #34d399);
+      transition: width 0.16s ease, background 0.16s ease;
+    }
+
+    .meaning-bar-fill.dip {
+      background: linear-gradient(90deg, #dc2626, #f87171);
+    }
+
+    .gauge-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* ================= TELEMETRY DISPATCH TERMINAL ================= */
+    .terminal-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: rgba(7, 15, 28, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 12px;
+      box-shadow: 0 0 36px rgba(6, 182, 212, 0.1), inset 0 0 28px rgba(2, 6, 23, 0.7);
+      position: relative;
+      overflow: hidden;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+    }
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 16px;
+      background: rgba(15, 23, 42, 0.88);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      flex-wrap: wrap;
+    }
+
+    .terminal-briefing {
+      color: #cbd5e1;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      letter-spacing: 0.01em;
+    }
+
+    .dispatch-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: clamp(16px, 2.8vw, 30px) clamp(16px, 3vw, 32px);
+      display: flex;
+      align-items: center;
+    }
+
+    .dispatch-paragraph {
+      font-size: clamp(17px, 2.35vw, 24px);
+      line-height: 2.05;
+      color: #e2e8f0;
+      letter-spacing: 0.01em;
+      width: 100%;
+    }
+
+    /* Interactive Phrase Tokens */
+    .seg-btn {
+      appearance: none;
+      font: inherit;
+      color: #f1f5f9;
+      background: rgba(30, 58, 95, 0.42);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-bottom: 2px solid rgba(56, 189, 248, 0.75);
+      border-radius: 6px;
+      padding: 2px 7px;
+      margin: 0 1px;
+      cursor: pointer;
+      display: inline;
+      position: relative;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+    }
+
+    .seg-btn:hover,
+    .seg-btn:focus-visible {
+      background: rgba(56, 189, 248, 0.26);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+      outline: none;
+    }
+
+    .seg-btn.hint-pulse {
+      animation: hintPulse 0.9s ease-in-out 2;
+      border-color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .seg-btn.error-flash {
+      animation: errShake 0.42s ease;
+      background: rgba(239, 68, 68, 0.32) !important;
+      border-color: var(--crimson) !important;
+      color: #fecaca !important;
+    }
+
+    .seg-trimmed {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 1px 7px;
+      margin: 0 1px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      font-weight: 700;
+      animation: trimPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .seg-delta {
+      font-family: var(--font-mono);
+      font-size: 0.58em;
+      color: #a7f3d0;
+      opacity: 0.9;
+    }
+
+    @keyframes trimPop {
+      0% { transform: scale(1.16); background: rgba(52, 211, 153, 0.45); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes errShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(3px); }
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { box-shadow: 0 0 0 rgba(251, 191, 36, 0); }
+      50% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.8); }
+    }
+
+    /* ================= GREEN CHECKMARK STAMP OVERLAY ================= */
+    .stamp-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 24, 24, 0.62);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 6;
+      backdrop-filter: blur(2px);
+      animation: stampFadeIn 0.22s ease forwards;
+    }
+
+    .stamp-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 26px;
+      border: 3px solid var(--emerald);
+      border-radius: 10px;
+      background: rgba(6, 42, 34, 0.92);
+      color: #a7f3d0;
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 0 36px rgba(52, 211, 153, 0.5);
+      transform: rotate(-3deg);
+      animation: stampSlam 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .stamp-check {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--emerald);
+      color: #042f2e;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .stamp-sub {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #d1fae5;
+      text-align: center;
+      background: rgba(6, 18, 28, 0.86);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      border-radius: 999px;
+      padding: 6px 16px;
+    }
+
+    @keyframes stampSlam {
+      0% { transform: scale(1.6) rotate(-7deg); opacity: 0; }
+      100% { transform: scale(1) rotate(-2.5deg); opacity: 1; }
+    }
+
+    @keyframes stampFadeIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    /* ================= BOTTOM TELEMETRY LOG ================= */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-family: var(--font-mono);
+      font-size: clamp(11px, 1.45vw, 13px);
+      color: var(--text-dim);
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      min-height: 44px;
+    }
+
+    .status-log-text {
+      flex: 1;
+      line-height: 1.35;
+    }
+
+    .status-log-text.ok {
+      color: var(--emerald);
+    }
+
+    .status-log-text.err {
+      color: var(--crimson);
+    }
+
+    .status-log-text.info {
+      color: var(--cyan);
+    }
+
+    .trim-counter {
+      white-space: nowrap;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    /* ================= SUMMARY SCREEN ================= */
+    #summary-screen {
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    .summary-card {
+      background: rgba(8, 16, 30, 0.9);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      box-shadow: 0 0 44px rgba(52, 211, 153, 0.18);
+      border-radius: 14px;
+      padding: clamp(20px, 3.2vw, 34px) clamp(20px, 4vw, 42px);
+      max-width: 640px;
+      width: 100%;
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+
+    .summary-title {
+      margin: 4px 0 6px;
+      font-size: clamp(26px, 4.2vw, 38px);
+      font-weight: 700;
+      color: var(--emerald);
+      letter-spacing: 0.06em;
+    }
+
+    .summary-rank {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--cyan);
+      letter-spacing: 0.14em;
+      margin-bottom: 18px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat-tile {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 9px;
+      padding: 12px 8px;
+    }
+
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: clamp(20px, 3vw, 26px);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .stat-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ================= RESPONSIVE MOBILE TUNING ================= */
+    @media (max-width: 720px) {
+      .gauges-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .gauge-card {
+        padding: 8px 12px;
+      }
+      .dispatch-paragraph {
+        font-size: 17px;
+        line-height: 1.95;
+      }
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 12px;
+      }
+      .hud-topbar {
+        padding: 5px 10px;
+      }
+      .hud-emblem {
+        width: 24px;
+        height: 24px;
+      }
+      .gauge-card {
+        padding: 6px 10px;
+        gap: 3px;
+      }
+      .numberline-wrap {
+        height: 20px;
+      }
+      .meaning-bar-track {
+        margin: 4px 0;
+      }
+      .terminal-header {
+        padding: 5px 12px;
+      }
+      .dispatch-body {
+        padding: 10px 14px;
+      }
+      .dispatch-paragraph {
+        font-size: 16px;
+        line-height: 1.75;
+      }
+      .status-bar {
+        padding: 6px 12px;
+        min-height: 36px;
+      }
+      .title-card {
+        padding: 14px 22px;
+      }
+      .emblem-img {
+        width: 52px;
+        height: 52px;
+      }
+      .title-desc {
+        margin-bottom: 10px;
+      }
+      .title-example {
+        margin-bottom: 12px;
+        padding: 6px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="telemetry-canvas"></canvas>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <div id="ui-root">
+    <!-- TITLE SCREEN -->
+    <section id="title-screen" class="screen" aria-label="Telemetry Trim Start Screen">
+      <div class="title-card">
+        <div class="emblem-wrap">
+          <img class="emblem-img" src="assets/emblem_relay.png" alt="Telemetry Trim Relay Emblem">
+        </div>
+        <div class="kicker">ORBITAL COMMS // GRADE 6–8 ELA</div>
+        <h1 class="game-title">TELEMETRY TRIM</h1>
+        <p class="title-desc">
+          Slash wordy clutter and redundant modifiers so urgent spacecraft dispatches fit under strict byte limits — while keeping Meaning Preservation at 100%.
+        </p>
+        <div class="title-example">
+          <span class="ex-old">"at this point in time"</span>
+          <span>→</span>
+          <span class="ex-new">"now"</span>
+          <span>(-18 B)</span>
+        </div>
+        <div>
+          <button id="btn-start" class="btn-primary" type="button">Launch Terminal</button>
+        </div>
+        <div id="title-stats" class="title-stats"></div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN -->
+    <section id="play-screen" class="screen hidden" aria-label="Telemetry Trim Gameplay">
+      <header class="hud-topbar">
+        <div class="hud-brand">
+          <img class="hud-emblem" src="assets/emblem_relay.png" alt="">
+          <div class="hud-mission-meta">
+            <span id="hud-code" class="hud-mission-code">DISPATCH 1/7 // TX-01</span>
+            <span id="hud-title" class="hud-mission-title">Orbital Burn</span>
+          </div>
+          <span id="hud-priority" class="priority-pill priority-URGENT">URGENT</span>
+        </div>
+        <div class="hud-controls">
+          <div id="hud-score" class="hud-score-box">SCORE 0</div>
+          <button id="btn-hint" class="btn-ghost" type="button" title="Highlight a wordy phrase (H)">HINT</button>
+          <button id="btn-mute" class="btn-ghost" type="button" title="Toggle Audio (M)">SFX ON</button>
+        </div>
+      </header>
+
+      <div class="gauges-row">
+        <!-- Number-Line Byte Limit Gauge -->
+        <div class="gauge-card">
+          <div class="gauge-header">
+            <span class="gauge-label">Uplink Byte Budget</span>
+            <span id="byte-readout" class="gauge-value">140 / 110 BYTES</span>
+          </div>
+          <div class="numberline-wrap">
+            <div class="numberline-track">
+              <div id="nl-safe-zone" class="numberline-safe-zone"></div>
+              <div id="nl-fill" class="numberline-fill"></div>
+              <div id="nl-limit-marker" class="numberline-limit-marker">
+                <span class="numberline-limit-tag">LIMIT</span>
+              </div>
+              <div id="nl-needle" class="numberline-needle"></div>
+            </div>
+          </div>
+          <div class="gauge-sub">
+            <span id="word-readout">WORDS: 24 / 18</span>
+            <span id="over-readout">OVER LIMIT BY 30 B</span>
+          </div>
+        </div>
+
+        <!-- Meaning Preservation Gauge -->
+        <div class="gauge-card">
+          <div class="gauge-header">
+            <span class="gauge-label">Meaning Preservation</span>
+            <span id="meaning-readout" class="gauge-value ok">100%</span>
+          </div>
+          <div class="meaning-bar-track">
+            <div id="meaning-fill" class="meaning-bar-fill"></div>
+          </div>
+          <div class="gauge-sub">
+            <span id="meaning-status">ALL FACTS INTACT</span>
+            <span id="error-readout">RESTORES: 0</span>
+          </div>
+        </div>
+      </div>
+
+      <main class="terminal-panel">
+        <div class="terminal-header">
+          <span id="channel-readout">NAV-COM 14.2 GHz</span>
+          <span id="briefing-readout" class="terminal-briefing">Trim wordy phrases so thruster ignition telemetry clears the uplink limit.</span>
+        </div>
+        <div class="dispatch-body">
+          <div id="dispatch-paragraph" class="dispatch-paragraph" role="region" aria-live="polite"></div>
+        </div>
+        <div id="stamp-overlay" class="stamp-overlay hidden">
+          <div class="stamp-badge">
+            <span class="stamp-check">✓</span>
+            <span>Cleared for Uplink</span>
+          </div>
+          <div id="stamp-sub" class="stamp-sub">0 bytes saved • 100% meaning preserved</div>
+          <button id="btn-next" class="btn-primary" type="button">Next Dispatch →</button>
+        </div>
+      </main>
+
+      <footer class="status-bar">
+        <div id="status-log" class="status-log-text info">
+          Select bloated or redundant phrases to compress them. Keep essential mission facts intact.
+        </div>
+        <div id="trim-counter" class="trim-counter">TRIMS 0/3</div>
+      </footer>
+    </section>
+
+    <!-- MISSION COMPLETE SUMMARY SCREEN -->
+    <section id="summary-screen" class="screen hidden" aria-label="Mission Complete Summary">
+      <div class="summary-card">
+        <div class="kicker">ALL 7 TELEMETRY PACKETS TRANSMITTED</div>
+        <h2 class="summary-title">MISSION COMPLETE</h2>
+        <div id="summary-rank" class="summary-rank">RANK // CHIEF TELEMETRY EDITOR</div>
+        <div class="summary-grid">
+          <div class="stat-tile">
+            <div id="sum-score" class="stat-num">0</div>
+            <div class="stat-lbl">Total Score</div>
+          </div>
+          <div class="stat-tile">
+            <div id="sum-bytes" class="stat-num">0 B</div>
+            <div class="stat-lbl">Bytes Trimmed</div>
+          </div>
+          <div class="stat-tile">
+            <div id="sum-accuracy" class="stat-num">100%</div>
+            <div class="stat-lbl">Precision</div>
+          </div>
+        </div>
+        <button id="btn-replay" class="btn-primary" type="button">Replay Missions</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

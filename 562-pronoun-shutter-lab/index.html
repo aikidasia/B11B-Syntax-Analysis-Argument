@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Pronoun Shutter Lab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="desk-canvas" aria-label="Editorial drafting desk"></canvas>
+
+  <div id="ui-root" class="ui-root">
+    <!-- Top HUD Bar (shown during gameplay) -->
+    <header id="hud-bar" class="hud-bar hidden" aria-label="Lab status">
+      <div class="hud-group hud-left">
+        <button id="btn-tier-menu" class="hud-pill hud-btn" type="button" title="Switch Editorial Tier">
+          <span class="hud-dot"></span>
+          <span id="hud-tier-label">TIER 1: SUBJECTS</span>
+        </button>
+        <div class="hud-pill hud-progress" aria-label="Contract progress">
+          <span class="hud-label">CONTRACT</span>
+          <span id="hud-contract-count" class="hud-value">1 / 6</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-pill hud-seals" aria-label="Editorial Integrity Seals">
+          <span class="hud-label">SEALS</span>
+          <span id="hud-seals" class="seal-pips-wrap"></span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill hud-stat">
+          <span class="hud-label">STREAK</span>
+          <span id="hud-streak" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <button id="btn-badges" class="hud-pill hud-btn" type="button" title="Productivity Badges">
+          <span id="hud-badge-count">0/5</span>
+          <span class="hud-label">BADGES</span>
+        </button>
+        <button id="btn-mute" class="hud-pill hud-btn hud-icon-btn" type="button" aria-label="Toggle Audio" title="Toggle Audio">
+          <span id="mute-icon">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Desk Workspace -->
+    <main id="desk-stage" class="desk-stage">
+      <!-- Title Overlay -->
+      <section id="title-screen" class="title-folio" role="region" aria-label="Welcome to Pronoun Shutter Lab">
+        <div class="folio-corner tl"></div>
+        <div class="folio-corner tr"></div>
+        <div class="folio-corner bl"></div>
+        <div class="folio-corner br"></div>
+
+        <div class="folio-kicker">LANGUAGE-LAB EDITORIAL DESK • UNIT 562</div>
+        <h1 class="folio-title">Pronoun Shutter Lab</h1>
+        <p class="folio-subtitle">
+          Slide the brass privacy shutter over compound nouns to isolate bare pronouns—and lock out misused reflexives.
+        </p>
+
+        <div class="folio-steps">
+          <div class="folio-step">
+            <span class="step-num">01</span>
+            <span class="step-text"><strong>Slide Shutter</strong> over compound nouns to hear the bare pronoun.</span>
+          </div>
+          <div class="folio-step">
+            <span class="step-num">02</span>
+            <span class="step-text"><strong>Select or Flag</strong> the correct case or reflexive/intensive lock.</span>
+          </div>
+          <div class="folio-step">
+            <span class="step-num">03</span>
+            <span class="step-text"><strong>Earn Badges</strong> to unlock harder editorial contracts.</span>
+          </div>
+        </div>
+
+        <div class="folio-tier-row" id="title-tier-cards"></div>
+
+        <div class="folio-actions">
+          <button id="btn-start" class="btn-primary" type="button">Start Lab Shift</button>
+        </div>
+        <div class="folio-controls-hint" id="title-controls-hint">
+          Drag shutter or press SPACE • Pick answers with 1–3 • Audio unlocks on start
+        </div>
+      </section>
+
+      <!-- Active Editorial Contract Card -->
+      <section id="contract-area" class="contract-area hidden" aria-label="Editorial Contract">
+        <article id="contract-card" class="contract-card">
+          <div class="contract-top-strip">
+            <div class="contract-meta">
+              <span id="contract-id" class="contract-id">CONTRACT #101</span>
+              <span id="contract-tag" class="contract-tag">COMPOUND SUBJECT</span>
+            </div>
+            <div id="shutter-status-pill" class="shutter-status-pill">
+              <span class="status-led"></span>
+              <span id="shutter-status-text">SHUTTER OPEN</span>
+            </div>
+          </div>
+
+          <div class="contract-prompt" id="contract-prompt">
+            Slide the privacy shutter over the compound noun to isolate the bare pronoun, then choose the right case.
+          </div>
+
+          <!-- Interactive Sentence + Sliding Privacy Shutter Stage -->
+          <div id="sentence-stage" class="sentence-stage">
+            <div id="sentence-line" class="sentence-line"></div>
+            <div id="shutter-assembly" class="shutter-assembly" role="slider" tabindex="0" aria-label="Pronoun isolation privacy shutter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="shutter-plate">
+                <div class="shutter-louvers"></div>
+                <span class="shutter-plate-label">ISOLATED</span>
+              </div>
+              <div class="shutter-handle" title="Drag or click to slide shutter">
+                <span class="handle-grip"></span>
+                <span class="handle-caption" id="shutter-handle-caption">SLIDE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Audio-Check Cue Bar -->
+          <div id="audio-check-bar" class="audio-check-bar">
+            <div class="audio-check-wave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="audio-check-copy">
+              <span class="audio-check-label" id="audio-check-label">AUDIO-CHECK READY</span>
+              <span class="audio-check-text" id="audio-check-text">Slide or tap the brass shutter to isolate the bare pronoun.</span>
+            </div>
+            <button id="btn-toggle-shutter" class="btn-shutter-toggle" type="button">
+              Lock Shutter
+            </button>
+          </div>
+
+          <!-- Answer / Action Controls -->
+          <div id="choice-tray" class="choice-tray" role="group" aria-label="Editorial decisions"></div>
+
+          <!-- Feedback / Grammar Note Bar -->
+          <div id="feedback-bar" class="feedback-bar" aria-live="polite"></div>
+
+          <!-- Approved Stamp Overlay -->
+          <img id="approved-stamp" class="approved-stamp hidden" src="assets/sprites/stamp_approved.png" alt="Approved">
+        </article>
+      </section>
+
+      <!-- Tier Complete / Badge Summary Modal -->
+      <section id="summary-modal" class="modal-card hidden" role="dialog" aria-modal="true" aria-label="Tier Summary">
+        <div class="modal-kicker" id="summary-kicker">CONTRACT TIER CLEARED</div>
+        <h2 class="modal-title" id="summary-title">Subject Specialist</h2>
+        <div class="summary-badge-showcase" id="summary-badge-showcase">
+          <img id="summary-badge-img" class="summary-badge-img" src="assets/sprites/badge_subject.png" alt="Earned Badge">
+          <div class="summary-badge-info">
+            <div class="summary-badge-name" id="summary-badge-name">Subject Specialist Badge</div>
+            <div class="summary-badge-desc" id="summary-badge-desc">Unlocked Tier 2: Compound Objects</div>
+          </div>
+        </div>
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <span class="summary-stat-label">SCORE</span>
+            <span class="summary-stat-val" id="summary-score">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-label">ACCURACY</span>
+            <span class="summary-stat-val" id="summary-accuracy">100%</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-label">BEST STREAK</span>
+            <span class="summary-stat-val" id="summary-streak">0</span>
+          </div>
+        </div>
+        <div class="summary-extra-badges" id="summary-extra-badges"></div>
+        <div class="modal-actions">
+          <button id="btn-summary-primary" class="btn-primary" type="button">Next Tier</button>
+          <button id="btn-summary-replay" class="btn-secondary" type="button">Replay Tier</button>
+          <button id="btn-summary-menu" class="btn-ghost" type="button">Tier Desk</button>
+        </div>
+      </section>
+
+      <!-- Tier / Badges Drawer Modal -->
+      <section id="drawer-modal" class="modal-card hidden" role="dialog" aria-modal="true" aria-label="Editorial Desk Directory">
+        <div class="modal-header-row">
+          <div>
+            <div class="modal-kicker" id="drawer-kicker">EDITORIAL DIRECTORY</div>
+            <h2 class="modal-title" id="drawer-title">Contracts &amp; Badges</h2>
+          </div>
+          <button id="btn-drawer-close" class="btn-ghost" type="button">Close</button>
+        </div>
+        <div id="drawer-content" class="drawer-content"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

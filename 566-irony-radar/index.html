@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Irony Radar</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy-deep: #070f1e;
+      --navy-panel: rgba(10, 21, 41, 0.9);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.2);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.2);
+      --violet: #c084fc;
+      --violet-soft: rgba(192, 132, 252, 0.2);
+      --crimson: #ef4444;
+      --emerald: #34d399;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--navy-deep);
+      color: var(--ink);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ===================== TITLE OVERLAY ===================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(7, 15, 30, 0.45) 0%, rgba(4, 9, 20, 0.82) 100%);
+    }
+
+    .blueprint-panel {
+      width: min(620px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(9, 19, 38, 0.94);
+      border: 2px solid var(--cyan);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.25), inset 0 0 24px rgba(56, 189, 248, 0.08);
+      text-align: center;
+    }
+
+    .badge-kicker {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.12);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+      line-height: 1.05;
+    }
+
+    .game-subtitle {
+      margin: 0 auto 18px;
+      max-width: 500px;
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .legend-chip {
+      background: rgba(15, 29, 56, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-chip.cyan { border-color: rgba(56, 189, 248, 0.65); }
+    .legend-chip.amber { border-color: rgba(251, 191, 36, 0.65); }
+    .legend-chip.violet { border-color: rgba(192, 132, 252, 0.65); }
+
+    .emblem-icon {
+      width: 40px;
+      height: 40px;
+      background-image: url('assets/sprites/irony_emblems_4x1.png');
+      background-size: 400% 100%;
+      background-repeat: no-repeat;
+      flex-shrink: 0;
+    }
+    .emblem-icon.verbal { background-position: 0% 0%; }
+    .emblem-icon.situational { background-position: 33.333% 0%; }
+    .emblem-icon.dramatic { background-position: 66.666% 0%; }
+
+    .legend-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .legend-chip.cyan .legend-title { color: var(--cyan); }
+    .legend-chip.amber .legend-title { color: var(--amber); }
+    .legend-chip.violet .legend-title { color: var(--violet); }
+
+    .legend-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.25;
+    }
+
+    .best-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+      margin-bottom: 14px;
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 2px solid var(--amber);
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #070f1e;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 12px 34px;
+      min-height: 48px;
+      border-radius: 10px;
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(251, 191, 36, 0.7);
+    }
+    .primary-cta:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* ===================== ACTIVE HUD ===================== */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--navy-panel);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .stars-row {
+      display: flex;
+      gap: 2px;
+      font-size: 17px;
+      line-height: 1;
+    }
+    .star.lit {
+      color: var(--amber);
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+    }
+    .star.dim {
+      color: #334155;
+    }
+
+    .timer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--navy-panel);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 6px 12px;
+      max-width: 380px;
+      width: 100%;
+      justify-self: center;
+    }
+
+    .timer-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .timer-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      transition: background 0.2s ease;
+    }
+    .timer-fill.spotlight {
+      background: linear-gradient(90deg, #f59e0b, #fef08a);
+    }
+    .timer-fill.urgent {
+      background: linear-gradient(90deg, #dc2626, #f87171);
+    }
+
+    .timer-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--ink);
+      min-width: 44px;
+      text-align: right;
+    }
+    .timer-val.urgent {
+      color: #fca5a5;
+    }
+
+    .score-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    .streak-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .streak-badge.hot {
+      background: rgba(251, 191, 36, 0.22);
+      color: var(--amber);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: var(--navy-panel);
+      color: var(--ink);
+      font-size: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ===================== SCENE MONITOR CARD ===================== */
+    .stage-upper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    .scene-card {
+      pointer-events: auto;
+      cursor: pointer;
+      width: 100%;
+      max-width: 700px;
+      background: rgba(8, 18, 36, 0.93);
+      border: 2px solid rgba(56, 189, 248, 0.72);
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.18);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .scene-card.radar-active {
+      border-color: var(--cyan);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 24px rgba(56, 189, 248, 0.35);
+    }
+    .scene-card.spotlight-active {
+      border-color: var(--amber);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 28px rgba(251, 191, 36, 0.45);
+    }
+
+    @keyframes cardSlideIn {
+      from { opacity: 0; transform: translateX(-18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .card-enter {
+      animation: cardSlideIn 0.24s ease-out;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .cue-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+    }
+
+    .scan-toggle {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .scan-toggle.active {
+      background: var(--cyan);
+      color: #070f1e;
+    }
+
+    .scene-text {
+      margin: 0;
+      font-size: clamp(15px, 1.9vw, 18px);
+      line-height: 1.4;
+      color: #f8fafc;
+    }
+
+    /* Dual-layer Expectation vs Reality Overlay */
+    .radar-overlay {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(56, 189, 248, 0.45);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .radar-overlay.open {
+      display: grid;
+    }
+
+    .radar-layer {
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.32;
+    }
+    .radar-layer.expectation {
+      background: rgba(56, 189, 248, 0.13);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+    }
+    .radar-layer.reality {
+      background: rgba(251, 191, 36, 0.13);
+      border: 1px solid rgba(251, 191, 36, 0.6);
+    }
+
+    .layer-label {
+      display: block;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      margin-bottom: 3px;
+    }
+    .radar-layer.expectation .layer-label { color: var(--cyan); }
+    .radar-layer.reality .layer-label { color: var(--amber); }
+
+    .spotlight-cue {
+      grid-column: 1 / -1;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #fef08a;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      border-radius: 6px;
+      padding: 4px 8px;
+      text-align: center;
+    }
+
+    /* Feedback critique toast */
+    .feedback-toast {
+      width: min(640px, 92vw);
+      padding: 8px 14px;
+      border-radius: 10px;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+    .feedback-toast.good {
+      background: rgba(6, 78, 59, 0.94);
+      border: 1.5px solid var(--emerald);
+    }
+    .feedback-toast.bad {
+      background: rgba(127, 29, 29, 0.94);
+      border: 1.5px solid #f87171;
+    }
+    .feedback-headline {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+    }
+    .feedback-effect {
+      font-size: 13px;
+      color: #e2e8f0;
+      margin-top: 2px;
+    }
+
+    /* ===================== BOTTOM SORTER GATE CONSOLE ===================== */
+    .gate-console {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 940px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) 175px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .gate-btn {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      min-height: 58px;
+      border-radius: 11px;
+      background: rgba(9, 19, 38, 0.94);
+      color: var(--ink);
+      text-align: left;
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gate-btn.verbal { border: 2px solid var(--cyan); }
+    .gate-btn.situational { border: 2px solid var(--amber); }
+    .gate-btn.dramatic { border: 2px solid var(--violet); }
+
+    .gate-btn.verbal:hover { background: rgba(14, 42, 74, 0.96); box-shadow: 0 0 18px rgba(56, 189, 248, 0.4); }
+    .gate-btn.situational:hover { background: rgba(54, 38, 12, 0.96); box-shadow: 0 0 18px rgba(251, 191, 36, 0.4); }
+    .gate-btn.dramatic:hover { background: rgba(45, 22, 68, 0.96); box-shadow: 0 0 18px rgba(192, 132, 252, 0.4); }
+    .gate-btn:active { transform: scale(0.97); }
+
+    .gate-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .gate-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+    .gate-btn.verbal .gate-name { color: var(--cyan); }
+    .gate-btn.situational .gate-name { color: var(--amber); }
+    .gate-btn.dramatic .gate-name { color: var(--violet); }
+
+    .gate-sub {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .key-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      opacity: 0.85;
+      margin-left: 4px;
+    }
+
+    .spotlight-btn {
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #fde68a;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 10px;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .spotlight-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.72;
+    }
+    .spotlight-btn.ready {
+      border-color: var(--amber);
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+      color: #ffffff;
+    }
+    .spotlight-btn.active {
+      border-color: #fef08a;
+      box-shadow: 0 0 24px rgba(254, 240, 138, 0.65);
+    }
+
+    .spotlight-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(217, 119, 6, 0.35), rgba(251, 191, 36, 0.42));
+      z-index: 0;
+      transition: width 0.1s linear;
+    }
+    .spotlight-label {
+      position: relative;
+      z-index: 1;
+      line-height: 1.25;
+    }
+
+    /* ===================== GAME OVER / CURTAIN CALL ===================== */
+    .go-title {
+      margin: 0 0 4px;
+      font-size: clamp(28px, 4.5vw, 40px);
+      color: #fca5a5;
+      letter-spacing: 0.06em;
+    }
+    .go-title.victory {
+      color: var(--amber);
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.5);
+    }
+
+    .go-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .go-stat {
+      background: rgba(15, 29, 56, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+    .go-stat-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .go-stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .breakdown-box {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .breakdown-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .breakdown-name.cyan { color: var(--cyan); }
+    .breakdown-name.amber { color: var(--amber); }
+    .breakdown-name.violet { color: var(--violet); }
+    .breakdown-val { font-family: 'Space Mono', monospace; color: #e2e8f0; }
+
+    .breakdown-bar {
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .breakdown-fill { height: 100%; border-radius: 999px; }
+    .breakdown-fill.cyan { background: var(--cyan); }
+    .breakdown-fill.amber { background: var(--amber); }
+    .breakdown-fill.violet { background: var(--violet); }
+
+    /* ===================== RESPONSIVE COMPACT / PHONE ===================== */
+    @media (max-height: 480px) {
+      #hud-root {
+        padding: 6px 10px 6px 56px;
+      }
+      .top-bar { gap: 8px; }
+      .hud-group { padding: 4px 8px; }
+      .timer-wrap { padding: 4px 8px; }
+      .timer-label { display: none; }
+      .scene-card { padding: 7px 12px; }
+      .card-header { margin-bottom: 3px; }
+      .scene-text { font-size: 13.5px; line-height: 1.3; }
+      .radar-overlay { margin-top: 6px; padding-top: 6px; gap: 6px; }
+      .radar-layer { padding: 5px 8px; font-size: 12px; }
+      .spotlight-cue { display: none; }
+      .gate-console { grid-template-columns: repeat(3, minmax(0, 1fr)) 136px; gap: 6px; }
+      .gate-btn { min-height: 46px; padding: 6px 8px; gap: 6px; }
+      .emblem-icon { width: 30px; height: 30px; }
+      .gate-name { font-size: 13px; }
+      .gate-sub { display: none; }
+      .spotlight-btn { min-height: 46px; font-size: 11px; }
+      .blueprint-panel { padding: 14px 18px; }
+      .legend-grid { margin-bottom: 10px; }
+      .legend-desc { display: none; }
+    }
+
+    @media (max-width: 700px) and (min-height: 481px) {
+      .gate-console {
+        grid-template-columns: 1fr;
+      }
+      .gate-btn, .spotlight-btn { min-height: 48px; }
+      .legend-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (pointer: coarse) {
+      .key-tag { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- TITLE SCREEN -->
+    <div id="title-screen" class="modal-backdrop">
+      <div class="blueprint-panel">
+        <div class="badge-kicker">DRAMA-LAB CONVEYOR ANALYST</div>
+        <h1 class="game-title">IRONY RADAR</h1>
+        <p class="game-subtitle">
+          Scan incoming mini-scenes on the stage conveyor, reveal the Expectation vs. Reality gap, and route each irony type before the curtain drops.
+        </p>
+
+        <div class="legend-grid">
+          <div class="legend-chip cyan">
+            <div class="emblem-icon verbal"></div>
+            <div class="legend-title">VERBAL</div>
+            <div class="legend-desc">Saying the opposite of what is meant</div>
+          </div>
+          <div class="legend-chip amber">
+            <div class="emblem-icon situational"></div>
+            <div class="legend-title">SITUATIONAL</div>
+            <div class="legend-desc">Outcomes flip expectations</div>
+          </div>
+          <div class="legend-chip violet">
+            <div class="emblem-icon dramatic"></div>
+            <div class="legend-title">DRAMATIC</div>
+            <div class="legend-desc">Audience knows a secret a character misses</div>
+          </div>
+        </div>
+
+        <div id="title-best" class="best-pill hidden"></div>
+        <button id="btn-start" class="primary-cta" type="button" disabled>START SHOW</button>
+      </div>
+    </div>
+
+    <!-- ACTIVE GAMEPLAY HUD -->
+    <div id="hud-root" class="hidden">
+      <div>
+        <div class="top-bar">
+          <div class="hud-group">
+            <span id="hud-scene-counter" class="hud-pill">SCENE 1/12</span>
+            <div id="hud-stars" class="stars-row" aria-label="Review Stars"></div>
+          </div>
+
+          <div class="timer-wrap">
+            <span class="timer-label">CURTAIN</span>
+            <div class="timer-track">
+              <div id="hud-timer-fill" class="timer-fill"></div>
+            </div>
+            <span id="hud-timer-text" class="timer-val">18.0s</span>
+          </div>
+
+          <div class="hud-group">
+            <span id="hud-score" class="score-num">0</span>
+            <span id="hud-streak" class="streak-badge">0x STREAK</span>
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute audio"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button>
+          </div>
+        </div>
+
+        <div class="stage-upper">
+          <div id="scene-card" class="scene-card" role="button" tabindex="0" aria-label="Inspect mini-scene and toggle Irony Radar">
+            <div class="card-header">
+              <span id="card-cue-tag" class="cue-tag">CUE #01</span>
+              <button id="btn-scan" class="scan-toggle" type="button">RADAR SCAN [R]</button>
+            </div>
+            <p id="card-scene-text" class="scene-text"></p>
+
+            <div id="radar-overlay" class="radar-overlay">
+              <div class="radar-layer expectation">
+                <span class="layer-label">EXPECTATION / SAID</span>
+                <span id="radar-expectation"></span>
+              </div>
+              <div class="radar-layer reality">
+                <span class="layer-label">REALITY / AUDIENCE KNOWS</span>
+                <span id="radar-reality"></span>
+              </div>
+              <div id="spotlight-cue" class="spotlight-cue hidden">
+                SPOTLIGHT SLOW-MO ACTIVE — Compare words vs. intent, expected vs. actual outcome, or character vs. audience knowledge.
+              </div>
+            </div>
+          </div>
+
+          <div id="feedback-toast" class="feedback-toast hidden" aria-live="polite">
+            <div id="feedback-headline" class="feedback-headline"></div>
+            <div id="feedback-effect" class="feedback-effect"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gate-console">
+        <button id="btn-gate-verbal" class="gate-btn verbal" type="button">
+          <div class="emblem-icon verbal"></div>
+          <div class="gate-text">
+            <span class="gate-name">VERBAL <span class="key-tag">[1]</span></span>
+            <span class="gate-sub">Opposite of what's meant</span>
+          </div>
+        </button>
+
+        <button id="btn-gate-situational" class="gate-btn situational" type="button">
+          <div class="emblem-icon situational"></div>
+          <div class="gate-text">
+            <span class="gate-name">SITUATIONAL <span class="key-tag">[2]</span></span>
+            <span class="gate-sub">Outcome flips expectation</span>
+          </div>
+        </button>
+
+        <button id="btn-gate-dramatic" class="gate-btn dramatic" type="button">
+          <div class="emblem-icon dramatic"></div>
+          <div class="gate-text">
+            <span class="gate-name">DRAMATIC <span class="key-tag">[3]</span></span>
+            <span class="gate-sub">Audience knows a secret</span>
+          </div>
+        </button>
+
+        <button id="btn-spotlight" class="spotlight-btn ready" type="button">
+          <div id="spotlight-charge-fill" class="spotlight-fill"></div>
+          <span id="spotlight-label" class="spotlight-label">SPOTLIGHT [SPACE]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- GAME OVER / CURTAIN CALL SCREEN -->
+    <div id="gameover-screen" class="modal-backdrop hidden">
+      <div class="blueprint-panel">
+        <div class="badge-kicker">CRITIC'S REPORT</div>
+        <h2 id="go-title" class="go-title">CURTAIN CALL!</h2>
+        <p id="go-subtitle" class="game-subtitle"></p>
+
+        <div class="go-stats-grid">
+          <div class="go-stat">
+            <div class="go-stat-label">FINAL SCORE</div>
+            <div id="go-score" class="go-stat-val">0</div>
+          </div>
+          <div class="go-stat">
+            <div class="go-stat-label">BEST SCORE</div>
+            <div id="go-best" class="go-stat-val">0</div>
+          </div>
+          <div class="go-stat">
+            <div class="go-stat-label">MAX STREAK</div>
+            <div id="go-streak" class="go-stat-val">0x</div>
+          </div>
+        </div>
+
+        <div id="go-breakdown" class="breakdown-box"></div>
+        <button id="btn-restart" class="primary-cta" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

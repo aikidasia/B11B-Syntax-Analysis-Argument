@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Diction &amp; Dimmer — Theater Sound &amp; Lighting Booth</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-void: #0d090a;
+      --booth-wood: #1a1214;
+      --booth-panel: #141013;
+      --booth-bezel: #382a24;
+      --brass: #d4a657;
+      --brass-bright: #f7d58b;
+      --crimson: #8f1d2c;
+      --tone-glow: #ffaa44;
+      --tone-bg: rgba(255, 170, 68, 0.16);
+      --mood-glow: #4ce0d2;
+      --mood-bg: rgba(76, 224, 210, 0.16);
+      --text-cream: #f5ecdc;
+      --text-muted: #b9aa96;
+      --ok-green: #58e394;
+      --warn-amber: #ffbe55;
+      --danger-red: #ff5d6c;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-cream);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic UI overlay */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* TOP NEON MARQUEE HUD */
+    .marquee-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 14px;
+      background: linear-gradient(180deg, rgba(24, 14, 17, 0.94) 0%, rgba(15, 10, 12, 0.9) 100%);
+      border: 1.5px solid rgba(212, 166, 87, 0.55);
+      border-radius: 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(247, 213, 139, 0.2);
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .marquee-bar.hidden {
+      display: none;
+    }
+
+    .marquee-bar.flash-ovation {
+      border-color: var(--brass-bright);
+      box-shadow: 0 0 26px rgba(255, 200, 92, 0.7), inset 0 0 14px rgba(255, 210, 120, 0.3);
+      animation: marqueePulse 0.45s ease-in-out 4;
+    }
+
+    @keyframes marqueePulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.35); }
+    }
+
+    .marquee-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .marquee-pill {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.08;
+    }
+
+    .marquee-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .marquee-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      color: var(--brass-bright);
+      text-shadow: 0 0 8px rgba(247, 213, 139, 0.4);
+      white-space: nowrap;
+    }
+
+    .marquee-rank {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(143, 29, 44, 0.55);
+      border: 1px solid rgba(247, 213, 139, 0.45);
+      color: #ffe8b5;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(10, 7, 8, 0.85);
+      border: 1px solid rgba(212, 166, 87, 0.35);
+    }
+
+    .timer-box.urgent {
+      border-color: var(--danger-red);
+      box-shadow: 0 0 12px rgba(255, 93, 108, 0.45);
+    }
+
+    .timer-box.urgent .timer-readout {
+      color: var(--danger-red);
+    }
+
+    .timer-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 17px;
+      color: var(--text-cream);
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      appearance: none;
+      background: rgba(34, 24, 26, 0.92);
+      color: var(--brass-bright);
+      border: 1px solid rgba(212, 166, 87, 0.5);
+      border-radius: 8px;
+      min-width: 40px;
+      min-height: 36px;
+      padding: 4px 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(58, 38, 42, 0.96);
+      border-color: var(--brass-bright);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* STAGE WINDOW SPACER (keeps upper half clear for live Phaser stage) */
+    .stage-window {
+      flex: 1 1 auto;
+      min-height: 110px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 6px;
+    }
+
+    .stage-status-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(14, 9, 11, 0.78);
+      border: 1px solid rgba(212, 166, 87, 0.4);
+      color: var(--brass-bright);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .stage-status-chip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* LOWER BOOTH CONSOLE DECK */
+    .booth-deck {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.35fr);
+      gap: 12px;
+      padding: 12px 14px;
+      background: linear-gradient(180deg, rgba(26, 18, 20, 0.96) 0%, rgba(16, 11, 13, 0.98) 100%);
+      border: 2px solid rgba(212, 166, 87, 0.55);
+      border-radius: 14px;
+      box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(247, 213, 139, 0.22);
+      position: relative;
+    }
+
+    .booth-deck.hidden {
+      display: none;
+    }
+
+    /* SCRIPT / TELEPROMPTER CARD */
+    .script-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: radial-gradient(circle at top left, rgba(46, 34, 30, 0.78), rgba(19, 14, 15, 0.95));
+      border: 1px solid rgba(212, 166, 87, 0.35);
+      border-radius: 10px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+      min-width: 0;
+    }
+
+    .script-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(212, 166, 87, 0.22);
+      padding-bottom: 6px;
+    }
+
+    .script-act-title {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--brass-bright);
+      letter-spacing: 0.02em;
+    }
+
+    .clue-counter {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(212, 166, 87, 0.14);
+      border: 1px solid rgba(212, 166, 87, 0.4);
+      color: var(--brass-bright);
+      white-space: nowrap;
+    }
+
+    .script-excerpt {
+      font-family: 'Spectral', serif;
+      font-size: 16px;
+      line-height: 1.58;
+      color: #f8f1e4;
+      margin: 0;
+      overflow-wrap: break-word;
+    }
+
+    .clue-token {
+      display: inline-block;
+      padding: 0 5px;
+      margin: 1px 1px;
+      line-height: 1.32;
+      vertical-align: baseline;
+      border-radius: 5px;
+      cursor: pointer;
+      border-bottom: 1.5px dashed rgba(247, 213, 139, 0.45);
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .clue-token:hover {
+      background: rgba(247, 213, 139, 0.16);
+      border-bottom-color: var(--brass-bright);
+    }
+
+    .clue-token.found-tone {
+      background: var(--tone-bg);
+      color: #ffd394;
+      border-bottom: 2px solid var(--tone-glow);
+      box-shadow: 0 0 10px rgba(255, 170, 68, 0.3);
+      font-weight: 700;
+    }
+
+    .clue-token.found-mood {
+      background: var(--mood-bg);
+      color: #9bf7ee;
+      border-bottom: 2px solid var(--mood-glow);
+      box-shadow: 0 0 10px rgba(76, 224, 210, 0.3);
+      font-weight: 700;
+    }
+
+    .clue-token.missed-flash {
+      animation: softShake 0.25s ease;
+    }
+
+    @keyframes softShake {
+      0%, 100% { transform: translateX(0); }
+      30% { transform: translateX(-2px); }
+      70% { transform: translateX(2px); }
+    }
+
+    .clue-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 22px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .clue-hint-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .clue-hint-tag.tone {
+      background: var(--tone-bg);
+      color: var(--tone-glow);
+      border: 1px solid rgba(255, 170, 68, 0.45);
+    }
+
+    .clue-hint-tag.mood {
+      background: var(--mood-bg);
+      color: var(--mood-glow);
+      border: 1px solid rgba(76, 224, 210, 0.45);
+    }
+
+    /* MIXING CONSOLE PANEL */
+    .mixer-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+      padding: 10px 12px;
+      background: linear-gradient(180deg, rgba(22, 17, 21, 0.96) 0%, rgba(13, 10, 13, 0.98) 100%);
+      border: 1px solid rgba(212, 166, 87, 0.32);
+      border-radius: 10px;
+      min-width: 0;
+    }
+
+    .fader-channel {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(10, 8, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .fader-channel.tone-channel {
+      border-left: 3px solid var(--tone-glow);
+    }
+
+    .fader-channel.mood-channel {
+      border-left: 3px solid var(--mood-glow);
+    }
+
+    .channel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .channel-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .channel-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .tone-channel .channel-title { color: var(--tone-glow); }
+    .mood-channel .channel-title { color: var(--mood-glow); }
+
+    .channel-subtitle {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Animated VU Meter */
+    .vu-meter {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 10px;
+    }
+
+    .vu-seg {
+      width: 6px;
+      height: 100%;
+      border-radius: 1.5px;
+      background: rgba(255, 255, 255, 0.1);
+      transition: background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .tone-channel .vu-seg.lit {
+      background: var(--tone-glow);
+      box-shadow: 0 0 6px rgba(255, 170, 68, 0.75);
+    }
+
+    .mood-channel .vu-seg.lit {
+      background: var(--mood-glow);
+      box-shadow: 0 0 6px rgba(76, 224, 210, 0.75);
+    }
+
+    /* Glowing Fader Rail & Detents */
+    .fader-track-wrap {
+      position: relative;
+      padding: 4px 0 2px;
+    }
+
+    .fader-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #221b20;
+      outline: none;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .tone-channel .fader-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 20px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #ffe2a8 0%, #e09132 100%);
+      border: 1.5px solid #fff3d6;
+      box-shadow: 0 0 12px rgba(255, 170, 68, 0.8);
+      cursor: grab;
+    }
+
+    .mood-channel .fader-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 20px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, #aef9f0 0%, #27b5a8 100%);
+      border: 1.5px solid #e6fffa;
+      box-shadow: 0 0 12px rgba(76, 224, 210, 0.8);
+      cursor: grab;
+    }
+
+    .fader-detents {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .detent-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 5px 2px;
+      min-height: 30px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .detent-btn:hover {
+      color: var(--text-cream);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .tone-channel .detent-btn.active {
+      background: rgba(255, 170, 68, 0.24);
+      color: #ffe3b0;
+      border-color: var(--tone-glow);
+      box-shadow: 0 0 10px rgba(255, 170, 68, 0.35);
+    }
+
+    .mood-channel .detent-btn.active {
+      background: rgba(76, 224, 210, 0.22);
+      color: #c2fff8;
+      border-color: var(--mood-glow);
+      box-shadow: 0 0 10px rgba(76, 224, 210, 0.35);
+    }
+
+    .mixer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .mix-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .mix-readout strong.tone-txt { color: var(--tone-glow); }
+    .mix-readout strong.mood-txt { color: var(--mood-glow); }
+
+    .cue-btn {
+      appearance: none;
+      min-height: 44px;
+      padding: 8px 20px;
+      border-radius: 9px;
+      border: 1.5px solid var(--brass-bright);
+      background: linear-gradient(180deg, #b52a3d 0%, #7a1524 100%);
+      color: #fff6e3;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(212, 166, 87, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .cue-btn:hover {
+      filter: brightness(1.14);
+      box-shadow: 0 0 24px rgba(247, 213, 139, 0.65);
+    }
+
+    .cue-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cue-btn.secondary {
+      background: linear-gradient(180deg, #32262b 0%, #20171b 100%);
+      border-color: rgba(212, 166, 87, 0.55);
+      box-shadow: none;
+    }
+
+    /* CENTERED THEATER MODALS (TITLE / DIRECTOR FEEDBACK / CURTAIN CALL) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 30;
+      background: radial-gradient(circle at center, rgba(16, 8, 11, 0.35), rgba(8, 4, 6, 0.72));
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .marquee-card {
+      width: min(560px, 94vw);
+      padding: 24px 28px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(28, 16, 19, 0.95) 0%, rgba(15, 9, 12, 0.97) 100%);
+      border: 2px solid var(--brass);
+      box-shadow: 0 14px 48px rgba(0, 0, 0, 0.85), 0 0 32px rgba(212, 166, 87, 0.22);
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.06;
+      margin: 0 0 10px;
+      color: #fff3d6;
+      text-shadow: 0 0 22px rgba(247, 213, 139, 0.45), 0 3px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    .game-tagline {
+      font-size: 16px;
+      line-height: 1.48;
+      color: var(--text-cream);
+      margin: 0 auto 16px;
+      max-width: 46ch;
+    }
+
+    .legend-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .legend-box {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: rgba(10, 7, 9, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 13.5px;
+      line-height: 1.35;
+    }
+
+    .legend-box.tone { border-left: 3px solid var(--tone-glow); }
+    .legend-box.mood { border-left: 3px solid var(--mood-glow); }
+
+    .legend-box strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      margin-bottom: 2px;
+    }
+
+    .legend-box.tone strong { color: var(--tone-glow); }
+    .legend-box.mood strong { color: var(--mood-glow); }
+
+    /* DIRECTOR'S FEEDBACK DRAWER (sits cleanly over lower deck so stage ovation stays visible!) */
+    .feedback-panel {
+      position: fixed;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(760px, calc(100vw - 24px));
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(25, 15, 19, 0.96) 0%, rgba(14, 9, 12, 0.98) 100%);
+      border: 2px solid var(--brass);
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.85), 0 0 24px rgba(212, 166, 87, 0.28);
+      pointer-events: auto;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feedback-panel.hidden {
+      display: none;
+    }
+
+    .feedback-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .feedback-verdict {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 21px;
+      color: var(--brass-bright);
+    }
+
+    .feedback-verdict.perfect { color: var(--ok-green); }
+    .feedback-verdict.partial { color: var(--warn-amber); }
+    .feedback-verdict.miss { color: var(--danger-red); }
+
+    .feedback-points {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--brass-bright);
+    }
+
+    .feedback-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .feedback-chip {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(10, 7, 9, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .feedback-chip.match { border-color: rgba(88, 227, 148, 0.6); }
+    .feedback-chip.mismatch { border-color: rgba(255, 93, 108, 0.6); }
+
+    .director-note {
+      font-size: 14.5px;
+      line-height: 1.42;
+      color: var(--text-cream);
+      margin: 0;
+    }
+
+    .feedback-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-tile {
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: rgba(10, 7, 9, 0.78);
+      border: 1px solid rgba(212, 166, 87, 0.35);
+    }
+
+    .stat-tile .stat-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      color: var(--brass-bright);
+      display: block;
+    }
+
+    .stat-tile .stat-lbl {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* RESPONSIVE COMPACT LANDSCAPE (Phone 844x390 & narrow editor pane) */
+    @media (max-height: 500px), (max-width: 860px) {
+      #ui-overlay {
+        padding: 4px 8px;
+      }
+      .marquee-bar {
+        padding: 4px 10px;
+        gap: 6px;
+      }
+      .marquee-value { font-size: 13px; }
+      .marquee-rank { font-size: 11px; padding: 2px 7px; }
+      .timer-readout { font-size: 14px; min-width: 40px; }
+      .stage-window { min-height: 70px; }
+      .booth-deck {
+        padding: 7px 9px;
+        gap: 8px;
+      }
+      .script-panel {
+        padding: 7px 10px;
+        gap: 4px;
+      }
+      .script-act-title { font-size: 13.5px; }
+      .script-excerpt { font-size: 13.5px; line-height: 1.4; }
+      .clue-footer { font-size: 11px; }
+      .mixer-panel {
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .fader-channel {
+        padding: 4px 7px;
+        gap: 3px;
+      }
+      .channel-subtitle { display: none; }
+      .detent-btn {
+        min-height: 26px;
+        padding: 2px 1px;
+        font-size: 9.5px;
+      }
+      .cue-btn {
+        min-height: 36px;
+        padding: 6px 14px;
+        font-size: 12px;
+      }
+      .marquee-card {
+        padding: 14px 18px;
+      }
+      .game-title { font-size: 28px; }
+      .game-tagline { font-size: 13.5px; margin-bottom: 10px; }
+      .legend-row { margin-bottom: 12px; gap: 6px; }
+      .legend-box { padding: 6px 8px; font-size: 12px; }
+      .feedback-panel {
+        padding: 10px 14px;
+        gap: 6px;
+      }
+      .feedback-verdict { font-size: 17px; }
+      .director-note { font-size: 12.5px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-overlay" aria-live="polite">
+    <!-- Top Neon Marquee -->
+    <header id="marquee-bar" class="marquee-bar">
+      <div class="marquee-group">
+        <div class="marquee-pill">
+          <span class="marquee-label">Current Cue</span>
+          <span id="hud-act" class="marquee-value">ACT I / VI</span>
+        </div>
+        <span id="hud-rank" class="marquee-rank">Apprentice Tech</span>
+      </div>
+
+      <div class="marquee-group">
+        <div class="marquee-pill">
+          <span class="marquee-label">Score</span>
+          <span id="hud-score" class="marquee-value">0</span>
+        </div>
+        <div id="timer-box" class="timer-box">
+          <span class="marquee-label">Curtain</span>
+          <span id="hud-timer" class="timer-readout">45s</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Live Stage Preview Window -->
+    <div class="stage-window">
+      <div id="stage-status-chip" class="stage-status-chip">STANDING OVATION</div>
+    </div>
+
+    <!-- Lower Mixing Console & Script Teleprompter Deck -->
+    <section id="booth-deck" class="booth-deck hidden" aria-label="Theater Mixing Console">
+      <!-- Script Teleprompter -->
+      <div class="script-panel">
+        <div class="script-header">
+          <span id="script-act-title" class="script-act-title">Act I — The Clockwork Conservatory</span>
+          <span id="script-clue-count" class="clue-counter">CLUES 0/3</span>
+        </div>
+        <p id="script-excerpt" class="script-excerpt"></p>
+        <div class="clue-footer">
+          <span id="clue-instruction">Tap loaded verbs &amp; imagery clues to tag them.</span>
+          <span id="clue-last-tag" class="clue-hint-tag" style="display:none;"></span>
+        </div>
+      </div>
+
+      <!-- Sound & Lighting Mixing Console -->
+      <div class="mixer-panel">
+        <!-- Tone Fader -->
+        <div class="fader-channel tone-channel">
+          <div class="channel-head">
+            <div class="channel-title-wrap">
+              <span class="channel-title">Author's Tone</span>
+              <span class="channel-subtitle">(Narrator's Attitude)</span>
+            </div>
+            <div id="vu-tone" class="vu-meter" aria-hidden="true"></div>
+          </div>
+          <div class="fader-track-wrap">
+            <input id="fader-tone" class="fader-range" type="range" min="0" max="4" step="1" value="0" aria-label="Author's Tone Fader">
+            <div id="detents-tone" class="fader-detents"></div>
+          </div>
+        </div>
+
+        <!-- Mood Fader -->
+        <div class="fader-channel mood-channel">
+          <div class="channel-head">
+            <div class="channel-title-wrap">
+              <span class="channel-title">Reader's Mood</span>
+              <span class="channel-subtitle">(Audience Atmosphere)</span>
+            </div>
+            <div id="vu-mood" class="vu-meter" aria-hidden="true"></div>
+          </div>
+          <div class="fader-track-wrap">
+            <input id="fader-mood" class="fader-range" type="range" min="0" max="4" step="1" value="0" aria-label="Reader's Mood Fader">
+            <div id="detents-mood" class="fader-detents"></div>
+          </div>
+        </div>
+
+        <div class="mixer-actions">
+          <div id="mix-readout" class="mix-readout">
+            Mix: <strong class="tone-txt">Sarcastic</strong> · <strong class="mood-txt">Eerie</strong>
+          </div>
+          <button id="btn-cue-stage" class="cue-btn" type="button">Cue Stage</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Director's Cue Feedback Drawer -->
+  <div id="feedback-panel" class="feedback-panel hidden" role="dialog" aria-label="Director's Cue Feedback">
+    <div class="feedback-top">
+      <span id="fb-verdict" class="feedback-verdict perfect">Standing Ovation!</span>
+      <span id="fb-points" class="feedback-points">+625 PTS</span>
+    </div>
+    <div class="feedback-grid">
+      <div id="fb-tone-chip" class="feedback-chip"></div>
+      <div id="fb-mood-chip" class="feedback-chip"></div>
+    </div>
+    <p id="fb-director-note" class="director-note"></p>
+    <div class="feedback-actions">
+      <button id="btn-retry-cue" class="cue-btn secondary" type="button">Adjust Mix</button>
+      <button id="btn-next-act" class="cue-btn" type="button">Next Act →</button>
+    </div>
+  </div>
+
+  <!-- Title Marquee Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="marquee-card">
+      <div class="eyebrow">Grand Lyric Theater · Lighting &amp; Sound Booth</div>
+      <h1 class="game-title">Diction &amp; Dimmer</h1>
+      <p class="game-tagline">
+        Highlight loaded verbs and imagery clues in each script excerpt, then balance the console faders before curtain call.
+      </p>
+      <div class="legend-row">
+        <div class="legend-box tone">
+          <strong>AUTHOR'S TONE</strong>
+          The narrator's attitude toward the subject (diction &amp; voice).
+        </div>
+        <div class="legend-box mood">
+          <strong>READER'S MOOD</strong>
+          The atmosphere felt by the audience (setting &amp; imagery).
+        </div>
+      </div>
+      <button id="btn-start-game" class="cue-btn" type="button">Open The Booth</button>
+    </div>
+  </div>
+
+  <!-- Final Curtain Call Summary Modal -->
+  <div id="summary-modal" class="modal-backdrop hidden">
+    <div class="marquee-card">
+      <div class="eyebrow">Final Curtain Call</div>
+      <h2 id="summary-rank-title" class="game-title">Stage Maestro</h2>
+      <p id="summary-subtitle" class="game-tagline">The house lights rise to thunderous applause across all six acts.</p>
+      <div class="summary-stats">
+        <div class="stat-tile">
+          <span id="sum-score" class="stat-num">0</span>
+          <span class="stat-lbl">Final Score</span>
+        </div>
+        <div class="stat-tile">
+          <span id="sum-accuracy" class="stat-num">100%</span>
+          <span class="stat-lbl">Mix Accuracy</span>
+        </div>
+        <div class="stat-tile">
+          <span id="sum-clues" class="stat-num">18/18</span>
+          <span class="stat-lbl">Clues Found</span>
+        </div>
+      </div>
+      <button id="btn-play-again" class="cue-btn" type="button">New Performance</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
